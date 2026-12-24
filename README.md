@@ -1,0 +1,2 @@
+# Kosha
+Money manager app
