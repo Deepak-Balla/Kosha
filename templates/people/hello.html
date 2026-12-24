@@ -1,0 +1,48 @@
+{% extends "public.html" %}{% load static kosha %}{% block title %}Hello{% endblock %}
+{% block head %}<script src="{% static 'js/hello.js' %}" defer></script>{% endblock %}
+{% block main %}
+{{ symbols|json_script:"symbols" }}
+<form class="hello" method="post" novalidate>{% csrf_token %}
+  <div class="track" aria-hidden="true"><i></i></div>
+  {% if form.errors %}<div class="note warn" style="margin-bottom:18px">{% icon "info" %}<div>A few answers need another look:<ul>{% for f in form %}{% for e in f.errors %}<li>{{ f.label }}: {{ e }}</li>{% endfor %}{% endfor %}</ul></div></div>{% endif %}
+  <input type="hidden" name="timezone" value="{{ form.timezone.value|default:'' }}">
+
+  <section class="step" data-step><div class="bubble"><p><b>Hi, I'm Kosha.</b> I'll help you feel okay about money. First, what should I call you?</p></div>
+    <div class="reply"><label class="sr" for="name">Your name</label><input id="name" name="name" maxlength="60" autocomplete="given-name" placeholder="Your name" value="{{ form.name.value|default:'' }}" required><button class="btn" type="button" data-next>That's me</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>Nice to meet you<span data-name></span>. Where do you live?</p><p>So I use the right currency, festivals and savings options.</p></div>
+    <div class="reply"><div class="chips">{% for p in packs %}<label><input type="radio" name="country" value="{{ p.code }}" {% if form.country.value == p.code or not form.country.value and forloop.first %}checked{% endif %}>{{ p.name }}</label>{% endfor %}</div>
+      <div class="field" data-if="country=XX"><label for="currency">Which currency do you use?</label><select id="currency" name="currency">{% for code, c in currencies.items %}<option {% if form.currency.value == code %}selected{% endif %}>{{ code }}</option>{% endfor %}</select></div>
+      <button class="btn" type="button" data-next>Continue</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>When does money usually come in?</p></div>
+    <div class="reply"><div class="chips">{% for v, l in form.pay_rhythm.field.choices %}<label><input type="radio" name="pay_rhythm" value="{{ v }}" {% if form.pay_rhythm.value == v or not form.pay_rhythm.value and v == "monthly" %}checked{% endif %}>{{ l }}</label>{% endfor %}</div>
+      <div class="field" data-if="pay_rhythm=monthly"><label for="payday_day">On which day of the month?</label><select id="payday_day" name="payday_day">{% for d in days %}<option value="{{ d }}" {% if form.payday_day.value|stringformat:"s" == d|stringformat:"s" %}selected{% endif %}>{% if d == 31 %}Last day of the month{% else %}{{ d|ordinal }}{% endif %}</option>{% endfor %}</select></div>
+      <div class="field" data-if="pay_rhythm=weekly,fortnightly"><label for="payday_anchor">When is the next one?</label><input type="date" id="payday_anchor" name="payday_anchor" value="{{ form.payday_anchor.value|default:'' }}"></div>
+      <button class="btn" type="button" data-next>Continue</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p><span data-if="pay_rhythm=irregular">In a normal month, how much do you make?</span><span data-if="pay_rhythm=monthly,semimonthly,fortnightly,weekly">How much arrives each time?</span></p><p>What reaches your account, after tax. A rough number is fine.</p></div>
+    <div class="reply"><label class="sr" for="pay_amount">Pay</label><div class="withsym"><span data-sym></span><input id="pay_amount" name="pay_amount" inputmode="decimal" autocomplete="off" data-amount value="{{ form.pay_amount.value|default:'' }}" required></div><button class="btn" type="button" data-next>Continue</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>And how much do you have right now?</p><p>Open your bank app and take a peek. I'll wait.</p></div>
+    <div class="reply"><div class="grid2"><div class="field"><label for="balance">In the account you spend from</label><div class="withsym"><span data-sym></span><input id="balance" name="balance" inputmode="decimal" autocomplete="off" data-amount value="{{ form.balance.value|default:'' }}" required></div></div>
+      <div class="field"><label for="savings">In savings, if any</label><div class="withsym"><span data-sym></span><input id="savings" name="savings" inputmode="decimal" autocomplete="off" data-amount value="{{ form.savings.value|default:'' }}"></div></div></div><button class="btn" type="button" data-next>Continue</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>Do you pay rent or a home loan?</p><p>I'll keep it aside so it never surprises you.</p></div>
+    <div class="reply"><div class="grid2"><div class="field"><label for="rent">Each month</label><div class="withsym"><span data-sym></span><input id="rent" name="rent" inputmode="decimal" autocomplete="off" data-amount value="{{ form.rent.value|default:'' }}"></div></div>
+      <div class="field"><label for="rent_day">Around which day?</label><select id="rent_day" name="rent_day">{% for d in days %}<option value="{{ d }}" {% if form.rent_day.value|stringformat:"s" == d|stringformat:"s" %}selected{% endif %}>{{ d|ordinal }}</option>{% endfor %}</select></div></div><div class="acts"><button class="btn" type="button" data-next>Continue</button><button class="plain" type="button" data-skip="No, I don't">No, I don't</button></div></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>In a normal week, how much goes on everyday things?</p><p>Food, getting around, small treats. Your best guess; I'll learn the real number later.</p></div>
+    <div class="reply"><label class="sr" for="weekly_spend">Weekly spending</label><div class="withsym"><span data-sym></span><input id="weekly_spend" name="weekly_spend" inputmode="decimal" autocomplete="off" data-amount value="{{ form.weekly_spend.value|default:'' }}"></div><div class="acts"><button class="btn" type="button" data-next>Continue</button><button class="plain" type="button" data-skip="I'm not sure">I'm not sure</button></div></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>Now the good part. What do you <b>love</b> spending on?</p><p>I'll never ask you to cut these.</p></div>
+    <div class="reply"><div class="chips">{% for k, v in loves.items %}<label><input type="checkbox" name="loves" value="{{ k }}" {% if k in form.loves.value %}checked{% endif %}>{% icon v.1 %}{{ v.0 }}</label>{% endfor %}</div><button class="btn" type="button" data-next data-none="Nothing special">Continue</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>And what could you happily spend less on?</p></div>
+    <div class="reply"><div class="chips">{% for k, v in dont_mind.items %}<label><input type="checkbox" name="dont_mind" value="{{ k }}" {% if k in form.dont_mind.value %}checked{% endif %}>{% icon v.1 %}{{ v.0 }}</label>{% endfor %}</div><button class="btn" type="button" data-next data-none="Not sure yet">Continue</button></div></section>
+
+  <section class="step" data-step><div class="bubble"><p>Last one. Is there something you're dreaming of?</p><p>A bike, a trip home, a course. We'll get there one floor at a time.</p></div>
+    <div class="reply"><div class="grid2"><div class="field"><label for="goal_name">What is it?</label><input id="goal_name" name="goal_name" maxlength="60" value="{{ form.goal_name.value|default:'' }}"></div>
+      <div class="field"><label for="goal_amount">Roughly how much?</label><div class="withsym"><span data-sym></span><input id="goal_amount" name="goal_amount" inputmode="decimal" autocomplete="off" data-amount value="{{ form.goal_amount.value|default:'' }}"></div></div></div><button class="btn lamp">Show me my money</button></div></section>
+</form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Money{% endblock %}
+{% block main %}
+<div class="head"><div><h1>{% if q %}Results for “{{ q }}”{% else %}{{ picked|date:"F Y" }}{% endif %}</h1>
+  <p>{% if q %}{{ page.paginator.count }} payment{{ page.paginator.count|pluralize }} found.{% else %}{% amt came_in %} came in, {% amt out %} went out.{% endif %}</p></div>
+  <div class="acts">{% if not q %}<a class="btn line sm" href="?m={{ previous|date:'Y-m' }}">{% icon "chevron-left" %}{{ previous|date:"M" }}</a>{% if next %}<a class="btn line sm" href="?m={{ next|date:'Y-m' }}">{{ next|date:"M" }}{% icon "chevron-right" %}</a>{% endif %}{% endif %}<a class="btn" href="{% url 'add_statement' %}">{% icon "file-up" %} Add a statement</a></div></div>
+<div class="cols">
+  <section class="card" id="list">
+    <form class="quick" method="get" role="search"><label class="sr" for="q">Search</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Search all payments" maxlength="60"><button class="btn line">{% icon "search" %}<span class="sr">Search</span></button></form>
+    {% if cat_label %}<p style="margin:14px 0 0"><span class="tag">{{ cat_label }}</span> <a class="small" href="?m={{ picked|date:'Y-m' }}">Show all</a></p>{% elif q %}<p style="margin:14px 0 0"><a class="small" href="{% url 'activity' %}">Clear search</a></p>{% endif %}
+    <div style="margin-top:18px">
+    {% regroup page by date as days %}{% for d in days %}<h3 class="day">{{ d.grouper|nice_day:s.today|capfirst }}</h3>
+      {% for t in d.list %}<details class="row-edit"><summary><span class="tile {% if s.tastes|get:t.category == 'joy' %}joy{% elif t.category == 'fees' %}bad{% endif %}">{% icon t.cat.icon %}</span><span class="main rows" style="flex:1;min-width:0"><span class="main" style="display:block"><b>{{ t.merchant }}</b><span>{{ t.cat.label }}</span></span></span><b>{% signed t.amount %}</b></summary>
+        <div class="panel stack tight"><p class="small soft" style="overflow-wrap:anywhere">{{ t.description }} · {{ t.account.name }}</p>
+          <div class="acts"><form class="acts" method="post" action="{% url 'change_payment' t.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><label class="sr" for="c{{ t.id }}">Kind</label><select id="c{{ t.id }}" name="category" style="width:auto;min-height:40px;padding:6px 12px">{% for v, l in choices %}<option value="{{ v }}" {% if v == t.category %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="btn sm">Save kind</button></form>
+          <form method="post" action="{% url 'change_payment' t.id %}" data-sure="Remove this payment?">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="plain" name="do" value="delete">Remove</button></form></div></div></details>{% endfor %}
+    {% empty %}<div class="empty">{% icon "receipt" %}<h3>{% if q %}Nothing matches that{% else %}Nothing here yet{% endif %}</h3><p>{% if q %}Try a shop name or a shorter word.{% else %}Add a bank statement and the whole month fills itself in.{% endif %}</p></div>{% endfor %}</div>
+    {% if page.has_other_pages %}<div class="acts" style="justify-content:center;margin-top:18px">{% if page.has_previous %}<a class="btn line sm" href="?m={{ picked|date:'Y-m' }}&amp;q={{ q|urlencode }}&amp;cat={{ cat }}&amp;page={{ page.number|add:-1 }}">Newer</a>{% endif %}<span class="soft">{{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="btn line sm" href="?m={{ picked|date:'Y-m' }}&amp;q={{ q|urlencode }}&amp;cat={{ cat }}&amp;page={{ page.next_page_number }}">Older</a>{% endif %}</div>{% endif %}
+  </section>
+  <div class="stack">
+    {% if bars %}<section class="card"><div class="card-head"><h2>Where it went</h2><a href="{% url 'story' %}?m={{ picked|date:'Y-m' }}">Read the story</a></div>{% include "parts/bars.html" with link=1 %}</section>{% endif %}
+    <section class="card"><details class="more"><summary>{% icon "plus" %} Add a payment by hand</summary><form method="post" action="{% url 'add_payment' %}" class="grid2">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div class="full">{% include "parts/field.html" with field=form.description %}</div>{% include "parts/field.html" with field=form.amount %}{% include "parts/field.html" with field=form.way %}{% include "parts/field.html" with field=form.day %}{% include "parts/field.html" with field=form.category %}<div class="full">{% include "parts/field.html" with field=form.account %}</div><button class="btn full">Add</button></form></details></section>
+    <section class="card"><h2>More</h2><ul class="rows">
+      <li><span class="tile">{% icon "repeat" %}</span><span class="main"><b>Regular payments</b><span>Bills, subscriptions, loans</span></span><a class="btn line sm" href="{% url 'regular' %}">Open</a></li>
+      <li><span class="tile">{% icon "building-2" %}</span><span class="main"><b>Accounts</b><span>{% amt s.everyday %} to spend from</span></span><a class="btn line sm" href="{% url 'accounts' %}">Open</a></li></ul></section>
+    {% if uploads %}<section class="card"><h2>Statements added</h2><ul class="rows">{% for u in uploads %}<li><span class="main"><b>{{ u.filename }}</b><span>{{ u.created_at|date:"j M" }}, {{ u.account.name }}</span></span><form method="post" action="{% url 'undo_statement' u.id %}" data-sure="Take out every payment that came from this statement?">{% csrf_token %}<button class="btn line sm">Undo</button></form></li>{% endfor %}</ul></section>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+name: kosha
+
+x-app: &app
+  build: .
+  image: kosha-app
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://kosha:${POSTGRES_PASSWORD:?Run python setup_env.py first}@db:5432/kosha
+    REDIS_URL: redis://redis:6379/0
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: kosha
+      POSTGRES_DB: kosha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python setup_env.py first}
+    volumes: [kosha-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kosha -d kosha"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --maxmemory 128mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 4 --timeout 90"
+    ports: ["127.0.0.1:${PORT:-8000}:8000"]     # only this computer can reach it
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/health/', headers={'Host': 'localhost', 'X-Forwarded-Proto': 'https'}), timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+
+  worker:                                          # morning checks, reminder emails, clearing old demos
+    <<: *app
+    command: celery -A config worker --beat --schedule /tmp/beat --loglevel info --concurrency 2
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping --destination celery@$$HOSTNAME --timeout 5"]
+      interval: 2m
+      timeout: 20s
+      retries: 3
+      start_period: 40s
+      start_interval: 4s
+    depends_on:
+      web: {condition: service_healthy}
+
+volumes:
+  kosha-data:

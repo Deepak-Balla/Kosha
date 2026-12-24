@@ -1,0 +1,35 @@
+{% load static kosha %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Kosha{% endblock %} · Kosha</title>
+  <meta name="description" content="Kosha is a personal money companion. It tells you if you'll be okay until payday, and the one thing to do next.">
+  <meta name="theme-color" content="#0a3335">
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link rel="icon" href="{% static 'img/mark.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'img/icon-192.png' %}">
+  <link rel="preload" href="{% static 'fonts/anek-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <script src="{% static 'js/early.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/kosha.css' %}">
+  <script src="{% static 'js/kosha.js' %}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+{% if user.is_authenticated and user.is_demo %}<p class="demo-bar">You're looking around as Ravi, a made-up person. Try anything; it's your own private copy. <a href="{% url 'signup' %}">Start with your own money</a></p>{% endif %}
+<header class="top"><div class="wrap">
+  <a class="logo" href="{% url 'home' %}">{% include "parts/mark.html" %}Kosha</a>
+  {% block nav %}
+  <nav class="links" aria-label="Main">{% include "parts/nav.html" %}</nav>
+  <button class="round" type="button" data-hide-amounts aria-pressed="false" title="Hide amounts"><span data-shown>{% icon "eye" %}</span><span data-hidden hidden>{% icon "eye-off" %}</span><span class="sr">Hide amounts</span></button>
+  <a class="round" href="{% url 'notices' %}" title="Reminders">{% icon "bell" %}{% if unread %}<span class="dot"></span>{% endif %}<span class="sr">Reminders{% if unread %}, {{ unread }} new{% endif %}</span></a>
+  <a class="round" href="{% url 'you' %}" title="You">{% icon "user" %}<span class="sr">You</span></a>
+  {% endblock %}
+</div></header>
+<main id="main" class="wrap">{% block main %}{% endblock %}</main>
+<footer class="foot"><div class="wrap">{% block foot %}Kosha explains and suggests. It never moves your money, and it isn't a bank or a financial adviser.{% endblock %}</div></footer>
+{% block tabs %}<nav class="tabs" aria-label="Main">{% include "parts/nav.html" %}</nav>{% endblock %}
+<div class="toasts" role="status" aria-live="polite">{% for m in messages %}<div class="toast" data-toast>{% if m.tags == "error" %}{% icon "info" %}{% else %}{% icon "circle-check" %}{% endif %}<span>{{ m|amts }}</span><button type="button" aria-label="Close">{% icon "x" %}</button></div>{% endfor %}</div>
+</body>
+</html>

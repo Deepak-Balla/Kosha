@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Add a statement{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'activity' %}">{% icon "chevron-left" %}Money</a>
+<div class="head"><div><h1>Add a bank statement</h1><p>Kosha reads it, sorts every payment, and shows you the result before anything is saved.</p></div></div>
+<div class="cols">
+  <form class="card stack" method="post" enctype="multipart/form-data" data-busy="Reading your statement">{% csrf_token %}
+    {% if problem %}<p class="note warn">{% icon "info" %}<span>{{ problem }}</span></p>{% endif %}
+    <div class="field"><label for="file">Statement file</label><input id="file" type="file" name="file" accept=".csv,.tsv,.txt,.xls,.xlsx,.pdf" required style="padding:12px"><span class="hint">Excel, CSV or PDF, up to 10 MB.</span></div>
+    <div class="field"><label for="account">Which account is it for?</label><select id="account" name="account">{% for a in accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+    <details class="more"><summary>{% icon "lock" %} My PDF has a password</summary><div class="field"><label for="password">PDF password</label><input id="password" type="password" name="password" autocomplete="off"><span class="hint">Used once to open the file, never saved. This is not your bank login.</span></div></details>
+    <button class="btn">Read my statement</button></form>
+  <div class="stack">
+    <section class="card"><h2>Where do I find it?</h2><p>{{ pack.statement_help }}</p><p class="soft">Start with the account your pay lands in. Kosha already sees a credit card through the payments you make to it, so you don't need to add card statements.</p></section>
+    <section class="card"><h2>What happens to the file?</h2><p class="soft">It's read once and thrown away. Only the list of payments is kept, and you can undo it any time. Kosha never needs your bank password.</p></section>
+  </div>
+</div>
+{% endblock %}

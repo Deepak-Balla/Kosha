@@ -1,0 +1,14 @@
+Django>=5.2,<5.3
+psycopg[binary]>=3.2
+celery>=5.4
+redis>=5.0
+packaging                 # needed by Celery to talk to Redis
+gunicorn>=23.0; sys_platform != "win32"
+whitenoise>=6.7
+tzdata
+# reading bank statements
+openpyxl>=3.1
+xlrd>=2.0
+pdfplumber>=0.11
+# optional AI companion (Ask Kosha works without it)
+anthropic>=2.25,<3

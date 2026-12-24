@@ -1,0 +1,2 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}Reset password{% endblock %}
+{% block main %}<div class="narrow"><h1>Forgot your password?</h1><p class="soft" style="margin:8px 0 24px">It happens. We'll email you a link to choose a new one.</p><form class="card" method="post">{% csrf_token %}{% include "parts/field.html" with field=form.email %}<button class="btn wide">Send the link</button></form></div>{% endblock %}

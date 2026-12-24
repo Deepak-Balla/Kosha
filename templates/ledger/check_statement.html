@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Check your statement{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Does this look right?</h1><p>We found {{ rows|length }} payments from {{ first|short_day }} {{ first|date:"Y" }} to {{ last|short_day }} {{ last|date:"Y" }}. {{ fresh }} are new: {% amt came_in %} in and {% amt out %} out.</p></div></div>
+<form method="post" class="cols" data-busy="Sorting your payments">{% csrf_token %}
+  <section class="card"><div class="card-head"><h2>Payments</h2><span class="soft">Untick any you don't want</span></div>
+    <div class="scroll" style="max-height:560px"><table><thead><tr><th><span class="sr">Add</span></th><th>Day</th><th>What we understood</th><th class="num">Amount</th></tr></thead><tbody>
+    {% for r in rows %}<tr><td><input type="checkbox" name="keep" value="{{ r.i }}" aria-label="Add {{ r.merchant }}" {% if r.status == "new" %}checked{% endif %}></td><td style="white-space:nowrap">{{ r.day|short_day }}</td><td><b>{{ r.merchant }}</b>{% if r.status == "have" %} <span class="tag">Already added</span>{% elif r.status == "maybe" %} <span class="tag joy">Looks like one you typed in</span>{% endif %}<br><span class="small soft">{{ r.cat.label }}</span></td><td class="num">{% signed r.amount %}</td></tr>{% endfor %}</tbody></table></div></section>
+  <div class="stack">
+    <section class="card stack tight"><h2>One last check</h2>
+      <div class="field"><label for="{{ balance_form.balance.id_for_label }}">What's in {{ upload.account.name }} right now?</label>{{ balance_form.balance }}<span class="hint">{% if from_statement %}We took this from the end of your statement. Change it if you've spent since.{% else %}This is what Kosha has now. Check it against your bank app.{% endif %}</span></div>
+      <label class="check"><input type="checkbox" name="flip" value="1"><span>Money in and money out are the wrong way round{% if unsure %}. <b>This file didn't say which is which, so please check.</b>{% endif %}</span></label>
+      <button class="btn lamp">Add these payments</button><a class="soft" href="{% url 'add_statement' %}">Choose a different file</a></section>
+    {% if have or maybe %}<p class="note">{% icon "info" %}<span>{% if have %}{{ have }} {{ have|pluralize:"is,are" }} already in Kosha. {% endif %}{% if maybe %}{{ maybe }} {{ maybe|pluralize:"looks,look" }} like something you typed in earlier. {% endif %}We've left {{ have|add:maybe|pluralize:"it,them" }} unticked so nothing is counted twice.</span></p>{% endif %}
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Reminders{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Reminders</h1><p>Things worth knowing before they happen.</p></div></div>
+{% if rows %}<section class="card"><ul class="rows">{% for a in rows %}<li><span class="tile {% if a.tone == 'warn' %}bad{% elif a.tone == 'good' %}joy{% endif %}">{% if a.tone == "warn" %}{% icon "triangle-alert" %}{% elif a.tone == "good" %}{% icon "party-popper" %}{% else %}{% icon "bell" %}{% endif %}</span><span class="main"><b style="white-space:normal">{{ a.title|amts }}</b><span>{{ a.body|amts }}</span></span><span class="num"><small>{{ a.created_at|date:"j M" }}</small>{% if a.link %}<a class="small" href="{{ a.link }}">Open</a>{% endif %}</span></li>{% endfor %}</ul></section>
+{% else %}<section class="card empty">{% icon "bell" %}<h2>All quiet</h2><p>We'll tell you here when a shortfall, a price rise or a big day is on its way.</p></section>{% endif %}
+{% endblock %}

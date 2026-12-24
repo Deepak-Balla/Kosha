@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Your story{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'plan' %}">{% icon "chevron-left" %}Plan</a>
+<div class="head"><div><h1>{% if tale %}The story of {{ tale.month|date:"F" }}{% else %}Your story{% endif %}</h1></div>{% if months|length > 1 %}<form method="get" data-auto><label class="sr" for="m">Month</label><select id="m" name="m">{% for d in months %}<option value="{{ d|date:'Y-m' }}" {% if d == picked %}selected{% endif %}>{{ d|date:"F Y" }}</option>{% endfor %}</select><noscript><button class="btn sm">Go</button></noscript></form>{% endif %}</div>
+{% if tale %}<div class="cols">
+  <div class="stack">
+    <section class="night tale"><p class="line">{{ tale.opening|amts }}</p></section>
+    {% if tale.joy %}<section class="card tale"><span class="tag joy" style="justify-self:start">{% icon "heart" %} Joy</span><p class="line">{% amt tale.joy %} went on things you love. Money well spent.</p>{% if tale.dont_care %}<p class="soft">Another {% amt tale.dont_care %} went on things you said you don't care about. That's the easiest place to save. <a href="{% url 'taste' %}">Change what counts</a></p>{% endif %}</section>{% endif %}
+    {% if tale.changes %}<section class="card"><h2>What changed</h2><ul class="rows">{% for c in tale.changes %}<li><span class="tile">{% icon c.cat.icon %}</span><span class="main"><b>{{ c.cat.label }}</b><span>{% if c.up %}more{% else %}less{% endif %} than usual</span></span><span class="num">{% if c.up %}+{% else %}−{% endif %}{% amt c.amount %}</span></li>{% endfor %}</ul></section>{% endif %}
+    <section class="card tale">{% if tale.quiet %}<p class="line">You had {{ tale.quiet }} day{{ tale.quiet|pluralize }} without spending anything.</p>{% endif %}{% if tale.regular %}<p>{{ tale.regular.0 }} saw you the most: {{ tale.regular.1 }} times.</p>{% endif %}{% if tale.biggest %}<p>Your biggest one-off was <b>{{ tale.biggest.merchant }}</b>, {% amt tale.biggest_amount %} on {{ tale.biggest.date|short_day }}.</p>{% endif %}</section>
+    {% if tale.moves %}<section class="card"><h2>Moves you made</h2><ul class="rows">{% for v in tale.moves %}<li><span class="tile joy">{% icon "check" %}</span><span class="main"><b>{{ v.title }}</b><span>{{ v.day|short_day }}</span></span>{% if v.monthly %}<span class="num">{% amt v.monthly %}<small>a month</small></span>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+  </div>
+  <section class="card"><div class="card-head"><h2>Where it went</h2><a href="{% url 'activity' %}?m={{ picked|date:'Y-m' }}">Every payment</a></div>{% include "parts/bars.html" with bars=tale.bars %}</section>
+</div>{% else %}<section class="card empty">{% icon "book-open" %}<h2>No story to tell yet</h2><p>Add a bank statement and Kosha will write the first chapter.</p><a class="btn" href="{% url 'add_statement' %}">Add a statement</a></section>{% endif %}
+{% endblock %}

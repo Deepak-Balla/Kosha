@@ -1,0 +1,30 @@
+{% extends "public.html" %}{% load kosha %}
+{% block title %}Know you'll be okay{% endblock %}
+{% block main %}
+<section class="night front">
+  <div class="words">
+    <h1>Know you’ll be okay.</h1>
+    <p class="lede">Kosha tells you if your money will last until payday, what's safe to spend today, and the one thing worth doing next.</p>
+    <div class="acts">
+      <a class="btn lamp" href="{% url 'signup' %}">Start, it's free</a>
+      <form method="post" action="{% url 'try_demo' %}">{% csrf_token %}<button class="btn line">Look around as Ravi</button></form>
+    </div>
+  </div>
+  {% house %}
+</section>
+<section class="band">
+  <h2>Money works like a building. Start on the ground floor.</h2>
+  <ol class="ladder">
+    <li style="--in:0"><b>Make it to payday</b><span>See a shortfall coming while there's still time to fix it.</span></li>
+    <li style="--in:1"><b>Build a cushion</b><span>Small amounts, only on good days, until a bad week can't hurt you.</span></li>
+    <li style="--in:2"><b>Escape debt</b><span>Know what each loan really costs and which to clear first.</span></li>
+    <li style="--in:3"><b>Stop leaks</b><span>Find the forgotten subscriptions and fees. Keep the ones you love.</span></li>
+    <li style="--in:4"><b>Grow</b><span>Goals with dates, and savings explained in plain words.</span></li>
+  </ol>
+</section>
+<section class="band three">
+  <div>{% icon "heart" %}<h3>It protects what you love</h3><p class="soft">Tell Kosha that cricket and street food matter. It will look for savings everywhere else.</p></div>
+  <div>{% icon "sparkles" %}<h3>One step, not fifty charts</h3><p class="soft">Each day you see a single useful move. Do it, skip it, or say it's not for you, and Kosha learns.</p></div>
+  <div>{% icon "lock" %}<h3>Your money stays yours</h3><p class="soft">Kosha never asks for your bank password and can't move money. Statements are read and the file is thrown away.</p></div>
+</section>
+{% endblock %}

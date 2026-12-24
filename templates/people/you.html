@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}You{% endblock %}
+{% block main %}
+<div class="head"><div><h1>You</h1><p>{% if user.is_demo %}Sample account{% else %}{{ user.email }}{% endif %}</p></div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn line">{% icon "log-out" %} Sign out</button></form></div>
+<div class="cols even">
+  <div class="stack">
+    <section class="card"><h2>Your name</h2><form class="quick" method="post" action="{% url 'switches' %}">{% csrf_token %}<input type="hidden" name="name" value="name"><label class="sr" for="n">Name</label><input id="n" name="value" value="{{ user.name }}" maxlength="60" required><button class="btn">Save</button></form></section>
+    <section class="card"><h2>Your pay</h2><form method="post" class="stack tight">{% csrf_token %}
+      {% include "parts/field.html" with field=form.pay_rhythm %}{% include "parts/field.html" with field=form.pay_amount %}
+      <div data-if="pay_rhythm=monthly">{% include "parts/field.html" with field=form.payday_day %}</div><div data-if="pay_rhythm=weekly,fortnightly">{% include "parts/field.html" with field=form.payday_anchor %}</div>
+      <button class="btn">Save</button></form></section>
+    <section class="card"><h2>Make it yours</h2><ul class="rows">
+      <li><span class="tile joy">{% icon "heart" %}</span><span class="main"><b>What you love</b><span>So Kosha never cuts it</span></span><a class="btn line sm" href="{% url 'taste' %}">Change</a></li>
+      <li><span class="tile">{% icon "building-2" %}</span><span class="main"><b>Accounts</b><span>{{ s.accounts|length }} added</span></span><a class="btn line sm" href="{% url 'accounts' %}">Change</a></li>
+      <li><span class="tile">{% icon "moon" %}</span><span class="main"><b>Look</b><span>Light, dark, or like your device</span></span><span class="seg" data-theme-picker><label><input type="radio" name="theme" value="light">{% icon "sun" %}<span class="sr">Light</span></label><label><input type="radio" name="theme" value="dark">{% icon "moon" %}<span class="sr">Dark</span></label><label><input type="radio" name="theme" value="">Auto</label></span></li>
+    </ul></section>
+  </div>
+  <div class="stack">
+    <section class="card"><h2>Reminders</h2><p class="soft">Kosha always warns you in the app. It can email you too, but only when something needs attention.</p>
+      <form method="post" action="{% url 'switches' %}" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="name" value="email_alerts"><button class="btn line" name="on" value="{% if user.email_alerts %}0{% else %}1{% endif %}">{% if user.email_alerts %}Emails are on. Turn off{% else %}Emails are off. Turn on{% endif %}</button></form></section>
+    <section class="card"><h2>Smarter answers with AI</h2>
+      {% if ai_possible %}<p class="soft">Ask Kosha works on its own. If you switch this on, your question and the amounts needed to answer it are sent to Anthropic's Claude so it can explain in its own words. It can read, never change anything.</p>
+      <form method="post" action="{% url 'switches' %}" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="name" value="ai_allowed">{% if user.is_demo %}<p class="soft">Not available in the sample account.</p>{% else %}<button class="btn line" name="on" value="{% if user.ai_allowed %}0{% else %}1{% endif %}">{% if user.ai_allowed %}AI is on. Turn off{% else %}AI is off. Turn on{% endif %}</button>{% endif %}</form>
+      {% else %}<p class="soft">Ask Kosha is using its built-in answers, and nothing leaves this server. Whoever runs this copy of Kosha can add an AI key to unlock longer conversations.</p>{% endif %}</section>
+    <section class="card"><h2>Your data</h2><p class="soft">It's yours. Take a copy whenever you like, or remove everything for good.</p>
+      <div class="acts" style="margin-top:14px"><a class="btn line" href="{% url 'download' %}">{% icon "download" %} Download everything</a>{% if not user.is_demo %}<a class="btn line" href="{% url 'password_change' %}">Change password</a>{% endif %}</div>
+      <details class="more" style="margin-top:16px"><summary style="color:var(--bad)">Delete my account</summary><form method="post" action="{% url 'delete_me' %}" class="stack tight">{% csrf_token %}<p>This removes your account, payments, jars and plans. It can't be undone.</p>{% if not user.is_demo %}<label class="sr" for="dp">Your password</label><input id="dp" type="password" name="password" placeholder="Your password" autocomplete="current-password" required>{% endif %}<button class="btn bad">Delete everything</button></form></details></section>
+  </div>
+</div>
+{% endblock %}

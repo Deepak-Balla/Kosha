@@ -1,0 +1,7 @@
+{% load kosha %}{% with p=request.path %}
+<a href="{% url 'home' %}"{% if p == "/" %} aria-current="page"{% endif %}>{% icon "house" %}<span>Home</span></a>
+<a href="{% url 'activity' %}"{% if p|slice:":7" == "/money/" %} aria-current="page"{% endif %}>{% icon "wallet" %}<span>Money</span></a>
+<a href="{% url 'plan' %}"{% if p|slice:":6" == "/plan/" or p == "/story/" %} aria-current="page"{% endif %}>{% icon "layers" %}<span>Plan</span></a>
+<a href="{% url 'what_if' %}"{% if p|slice:":9" == "/what-if/" %} aria-current="page"{% endif %}>{% icon "telescope" %}<span>What if</span></a>
+<a href="{% url 'ask' %}"{% if p|slice:":5" == "/ask/" %} aria-current="page"{% endif %}>{% icon "message-circle" %}<span>Ask</span></a>
+{% endwith %}

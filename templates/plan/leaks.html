@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Leaks{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'plan' %}">{% icon "chevron-left" %}Plan</a>
+<div class="head"><div><h1>{% if sure_total %}{% amt sure_total %} a month is slipping away{% else %}No obvious leaks{% endif %}</h1><p>Doubles, forgotten subscriptions, price rises and fees. If you love something, say so and Kosha will leave it alone.</p></div></div>
+<div class="cols">
+  <div class="stack">
+    {% for x in sure %}<section class="card stack tight"><div class="card-head"><h2>{{ x.title }}</h2><b>{% amt x.monthly %} a month</b></div><p class="soft">{{ x.body|amts }}</p>
+      <form method="post" class="acts">{% csrf_token %}<input type="hidden" name="key" value="{{ x.key }}"><button class="btn" name="reply" value="accepted">{% if x.recurring_id %}I've cancelled it{% else %}I'll watch for these{% endif %}</button><button class="btn line" name="reply" value="protected">{% if x.recurring_id %}{% icon "heart" %} I use both{% else %}Don't remind me{% endif %}</button></form></section>{% endfor %}
+    {% if ask %}<section class="card"><h2>Worth a quick look</h2><ul class="rows">{% for x in ask %}<li style="flex-wrap:wrap"><span class="main" style="min-width:220px"><b style="white-space:normal">{{ x.title }}</b><span>{{ x.body|amts }}</span></span><form method="post" class="acts">{% csrf_token %}<input type="hidden" name="key" value="{{ x.key }}"><button class="btn line sm" name="reply" value="protected">{% icon "heart" %} Yes, keep it</button><button class="btn line sm" name="reply" value="accepted">I've cancelled it</button></form></li>{% endfor %}</ul></section>{% endif %}
+    {% if not sure and not ask %}<section class="card empty">{% icon "circle-check" %}<h2>All tight</h2><p>{% if s.data_days < 60 %}Kosha needs about two months of payments to spot repeats. <a href="{% url 'add_statement' %}">Add a statement</a>{% else %}We'll keep watching and tell you if something starts dripping.{% endif %}</p></section>{% endif %}
+  </div>
+  <div class="stack">
+    <section class="card"><dl class="facts"><div><dt>Subscriptions now</dt><dd>{% amt subs_total %} a month</dd></div><div><dt>Freed so far</dt><dd>{% amt s.plugged %} a month</dd></div></dl></section>
+    {% if loved %}<section class="card"><h2>Protected</h2><ul class="rows">{% for r in loved %}<li><span class="tile joy">{% icon "heart" %}</span><span class="main"><b>{{ r.name }}</b></span><span class="num">{% amt r.monthly %}</span></li>{% endfor %}</ul></section>{% endif %}
+    <p class="note">{% icon "info" %}<span>Kosha can't cancel things for you. Cancel inside the app or website first, then tap the button here. If it charges you again, we'll warn you.</span></p>
+  </div>
+</div>
+{% endblock %}

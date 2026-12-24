@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}What if{% endblock %}
+{% block main %}
+<div class="head"><div><h1>What if…?</h1><p>Try things out here first. Nothing you do on this page changes your real numbers.</p></div>
+<nav class="seg" aria-label="Kind of question"><a href="?tab=buy" {% if tab == "buy" %}aria-current="page"{% endif %}>I buy something</a><a href="?tab=job" {% if tab == "job" %}aria-current="page"{% endif %}>I lose my income</a><a href="?tab=cut" {% if tab == "cut" %}aria-current="page"{% endif %}>I earn less</a><a href="?tab=bill" {% if tab == "bill" %}aria-current="page"{% endif %}>A big bill hits</a></nav></div>
+{% if tab == "buy" %}
+<div class="cols {% if not v %}ask-first{% endif %}">
+  <section class="card stack">{% if v %}
+    <div><p class="verdict">{% if v.answer == "yes" %}Yes, go for it.{% elif v.answer == "careful" %}You can, but it'll be tight.{% else %}Not yet.{% endif %}</p>
+    <p style="margin-top:10px">{% if v.answer == "not_yet" %}{% if v.after.short_on %}Paying {% amt amount %} {{ day|nice_day:today }} would leave you {% amt v.after.short_by %} short before payday.{% else %}{% amt amount %} is more than your money can comfortably carry by then.{% endif %}{% if v.months_to_save %} Setting aside what's usually left over, you could have it in about <b>{{ v.months_to_save }} month{{ v.months_to_save|pluralize }}</b>.{% endif %}
+    {% elif chart %}Your safe amount goes from {% amt v.before.safe_per_day %} to <b>{% amt v.after.safe_per_day %} a day</b> until payday, and you'd have about {% amt v.after.end_balance %} left at the end.{% else %}By {{ day|short_day }} a normal month leaves enough room for it.{% endif %}</p></div>
+    {% if v.work_days %}<p class="note">{% icon "briefcase" %}<span>{% if item %}{{ item|capfirst }}: that's{% else %}That's{% endif %} about <b>{{ v.work_days }} day{{ v.work_days|pluralize }}</b> of your work.</span></p>{% endif %}
+    {% if chart %}<div>{{ chart|json_script:"after-data" }}{{ before|json_script:"before-data" }}<p class="key"><span>If you buy it</span><span style="--c:var(--soft)">If you don't</span></p><div class="chart" data-chart="after-data" data-ghost="before-data" role="img" aria-label="Your balance until payday with and without this purchase"></div></div>{% endif %}
+    {% if v.answer == "not_yet" %}<a class="btn" href="{% url 'goals' %}">Start a jar for it</a>{% endif %}
+  {% else %}<div class="empty">{% icon "shopping-bag" %}<h2>Thinking of buying something?</h2><p>Type the price and see what it does to the rest of your month before you pay.</p></div>{% endif %}</section>
+  <section class="card"><h2>Can I afford it?</h2><form method="get" class="stack tight"><input type="hidden" name="tab" value="buy">{% include "parts/field.html" with field=form.amount %}<div class="field"><label for="item">What is it? (optional)</label><input id="item" name="item" value="{{ item }}" maxlength="60" placeholder="New shoes"></div><div class="field"><label for="when">When would you pay?</label><input id="when" type="date" name="when" value="{% if day %}{{ day|date:'Y-m-d' }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" min="{{ today|date:'Y-m-d' }}"></div><button class="btn">Check</button></form></section>
+</div>
+{% elif tab == "job" %}
+<div class="cols">
+  <section class="card stack"><div><p class="soft">If your income stopped today and you paid only the must-pays</p><p class="verdict">You'd be okay for {{ lean }}.</p></div>
+    <ul class="bars"><li><div><span class="name">Must-pays only</span><span class="num">{{ lean }}</span><i style="width:{{ width_lean }}%"></i></div></li><li><div><span class="name">Living as you do now</span><span class="num">{{ usual }}</span><i style="width:{{ width_usual }}%"></i></div></li></ul>
+    <p class="soft">The bars fill up at 6 months, which is more than most people ever need.</p></section>
+  <div class="stack"><section class="card"><h2>What we counted</h2><dl class="facts"><div><dt>Everything you have</dt><dd>{% amt r.pot %}</dd></div><div><dt>Must-pays a month</dt><dd>{% amt r.lean_monthly %}</dd></div><div><dt>Your usual month</dt><dd>{% amt r.usual_monthly %}</dd></div></dl></section>
+  <p class="note lamp">{% icon "umbrella" %}<span>A cushion is what makes this number grow. <a href="{% url 'cushion' %}">See yours</a></span></p></div>
+</div>
+{% elif tab == "cut" %}
+<div class="cols">
+  <section class="card stack"><div><p class="soft">If you earned {{ percent }}% less, about {% amt income %} a month</p>
+    <p class="verdict">{% if gap <= 0 %}You'd still be fine.{% elif lean_gap <= 0 %}You'd need to trim {% amt gap %} a month.{% else %}Even the must-pays wouldn't fit.{% endif %}</p>
+    <p style="margin-top:10px">{% if gap <= 0 %}Your usual month costs less than that, so nothing would have to change.{% elif lean_gap <= 0 %}Your must-pays would still be covered. The trim would come from extras{% if lasts %}, and without any change your money would hold for {{ lasts }}{% endif %}.{% else %}Rent, bills and basics cost {% amt s.monthly_needs %}. You'd need {% amt lean_gap %} more each month, or a cheaper big bill.{% if lasts %} What you have now would cover the gap for {{ lasts }}.{% endif %}{% endif %}</p></div></section>
+  <section class="card"><h2>How much less?</h2><nav class="seg">{% for c in choices %}<a href="?tab=cut&amp;percent={{ c }}" {% if c == percent %}aria-current="true"{% endif %}>{{ c }}%</a>{% endfor %}</nav></section>
+</div>
+{% else %}
+<div class="cols {% if not shock %}ask-first{% endif %}">
+  <section class="card stack">{% if shock %}<div><p class="verdict">{% if not shock.gap %}{% if shock.from_everyday or shock.from_savings %}You could handle it.{% else %}Your cushion has this.{% endif %}{% else %}You'd be {% amt shock.gap %} short.{% endif %}</p><p class="soft" style="margin-top:8px">Here's the gentlest order to pay {% amt shock.amount %}:</p></div>
+    <ul class="rows">{% if shock.from_cushion %}<li><span class="tile joy">{% icon "umbrella" %}</span><span class="main"><b>Your cushion</b><span>This is what it's for</span></span><span class="num">{% amt shock.from_cushion %}</span></li>{% endif %}{% if shock.from_savings %}<li><span class="tile">{% icon "piggy-bank" %}</span><span class="main"><b>Other savings</b><span>Money not set aside for anything else</span></span><span class="num">{% amt shock.from_savings %}</span></li>{% endif %}{% if shock.from_everyday %}<li><span class="tile">{% icon "wallet" %}</span><span class="main"><b>Spare everyday money</b><span>And still reach payday</span></span><span class="num">{% amt shock.from_everyday %}</span></li>{% endif %}{% if shock.gap %}<li><span class="tile bad">{% icon "triangle-alert" %}</span><span class="main"><b>Still missing</b><span>Ask about paying in parts before borrowing on a card</span></span><span class="num">{% amt shock.gap %}</span></li>{% endif %}</ul>
+  {% else %}<div class="empty">{% icon "umbrella" %}<h2>Hospital, repair, broken phone</h2><p>Type an amount and see whether you could pay it, and from where.</p></div>{% endif %}</section>
+  <section class="card"><h2>A big bill</h2><form method="get" class="stack tight"><input type="hidden" name="tab" value="bill">{% include "parts/field.html" with field=form.amount %}<button class="btn">Check</button></form></section>
+</div>
+{% endif %}
+{% endblock %}

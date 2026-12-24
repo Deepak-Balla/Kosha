@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Big days{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'plan' %}">{% icon "chevron-left" %}Plan</a>
+<div class="head"><div><h1>Big days ahead</h1><p>Festivals, school fees and weddings aren't surprises. They just feel like it. Plan them here and they go into your forecast.</p></div></div>
+<div class="cols">
+  <div class="stack">
+    {% for p in plans %}<section class="card stack tight"><div style="display:flex;gap:14px;align-items:center"><span class="tile joy">{% icon p.icon %}</span><div style="flex:1"><h2>{{ p.name }}</h2><p class="soft">{{ p.day|nice_day:s.today|capfirst }}, in {{ p.away }}</p></div><b>{% amt p.amount %}</b></div>
+      {% if p.jar_id %}<div class="meter lamp" role="progressbar" aria-valuenow="{{ p.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Saved for {{ p.name }}"><i style="width:{{ p.percent }}%"></i></div>{% endif %}
+      <p>{% if p.weekly %}{% if p.saved %}{% amt p.saved %} saved. {% endif %}<b>{% amt p.weekly %} a week</b> from now covers it.{% else %}Fully covered.{% endif %}{% if p.jar_id %} <a href="{% url 'goals' %}">Open its jar</a>{% endif %}</p>
+      <form method="post" action="{% url 'change_plan' p.id %}" class="acts">{% csrf_token %}<button class="btn line sm" name="do" value="paid">It's paid</button><button class="plain" name="do" value="delete">Remove</button></form></section>{% endfor %}
+    <section class="card"><h2>{% if plans %}Also coming{% else %}Coming in the next year{% endif %}</h2><ul class="rows">{% for i in ideas %}<li><span class="tile">{% icon i.icon %}</span><span class="main"><b>{{ i.name }}</b><span>around {{ i.day|short_day }}, in {{ i.away }}</span></span><a class="btn line sm" href="?name={{ i.name|urlencode }}&amp;day={{ i.day|date:'Y-m-d' }}&amp;icon={{ i.icon }}#add">Plan it</a></li>{% endfor %}</ul></section>
+  </div>
+  <section class="card" id="add"><h2>Plan a big day</h2><form method="post" class="stack tight">{% csrf_token %}{{ form.icon }}{% include "parts/field.html" with field=form.name %}{% include "parts/field.html" with field=form.day %}{% include "parts/field.html" with field=form.amount %}<label class="check"><input type="checkbox" name="jar" value="1" checked><span>Make a jar so I can save up for it</span></label><button class="btn">Add to my plan</button></form></section>
+</div>
+{% endblock %}

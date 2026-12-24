@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Debts{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'plan' %}">{% icon "chevron-left" %}Plan</a>
+<div class="head"><div><h1>Your way out of debt</h1><p>{% if debts %}You owe {% amt total %} in all.{% if now_span %} Keep paying {% amt paying %} a month in total and you're free in {{ now_span }}{% if debts|length > 1 %}: when one is finished, its payment moves on to the next{% endif %}.{% else %} At today's payments it never fully clears, but a little extra changes that.{% endif %}{% else %}Every loan, card and pay-later plan in one place, with what it truly costs.{% endif %}</p></div></div>
+<div class="cols">
+  <div class="stack">
+    {% if debts %}
+    <form class="card stack" method="get" data-live>
+      <div><h2>What if you paid a bit extra?</h2><input type="hidden" name="how" value="{{ how }}">
+      <label for="extra" class="soft">Extra each month: <b class="amt" data-extra data-symbol="{{ symbol }}">{% amt extra %}</b></label>
+      <input id="extra" type="range" name="extra" min="0" max="{{ max_extra }}" step="{{ step }}" value="{{ extra_whole }}"></div>
+      <p class="tale"><span class="line">{% if not extra %}{% if now_span %}Slide to see how much sooner you'd be free.{% else %}Slide until the debt has an end date.{% endif %}{% elif sooner %}Free {{ sooner }} sooner, and {% amt saved %} less paid in interest.{% elif faster_span and not now_span %}Now it ends: free in {{ faster_span }}.{% elif faster_span %}Free in {{ faster_span }}, with {% amt saved %} less interest.{% else %}Still not enough to beat the interest. Try a little more.{% endif %}</span></p>
+      <noscript><button class="btn">Work it out</button></noscript></form>
+    {% if debts|length > 1 %}<div class="acts"><span class="soft">Pay off first:</span><nav class="seg" aria-label="Payoff order"><a href="?how=save_most&amp;extra={{ extra_whole }}" {% if how == "save_most" %}aria-current="true"{% endif %}>The priciest (saves most)</a><a href="?how=quick_win&amp;extra={{ extra_whole }}" {% if how == "quick_win" %}aria-current="true"{% endif %}>The smallest (quick win)</a></nav></div>{% endif %}
+    {% for d in debts %}<section class="card stack tight" id="debt-{{ d.id }}">
+      <div class="card-head"><h2>{{ d.name }}</h2>{% if forloop.first and debts|length > 1 %}<span class="tag joy">Put extra here first</span>{% endif %}</div>
+      <p class="figure">{% amt d.balance %}</p>
+      {% if d.percent %}<div class="meter" role="progressbar" aria-valuenow="{{ d.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Paid off"><i style="width:{{ d.percent }}%"></i></div><p class="small soft">{{ d.percent }}% paid off</p>{% endif %}
+      <dl class="facts"><div><dt>You pay</dt><dd>{% amt d.payment %} a month</dd></div><div><dt>Yearly cost</dt><dd>{% if d.rate %}{{ d.per_hundred }} for every 100{% else %}Not set{% endif %}</dd></div><div><dt>Gone by</dt><dd>{% if d.gone_by %}{{ d.gone_by|date:"M Y" }}{% else %}Never, at this rate{% endif %}</dd></div></dl>
+      {% if d.trap %}<p class="note {% if d.trap.span and d.solo.months and d.solo.months < 24 %}{% else %}lamp{% endif %}">{% icon "triangle-alert" %}<span>{% if d.trap.span %}Paying only the minimum would keep you in this debt for {{ d.trap.span }} and cost {% amt d.trap.interest %} in interest.{% else %}Paying only the minimum, this debt would never end.{% endif %}</span></p>{% endif %}
+      <div class="acts"><form class="acts" method="post" action="{% url 'change_debt' d.id %}">{% csrf_token %}<label class="sr" for="p{{ d.id }}">Amount paid</label><input id="p{{ d.id }}" name="amount" inputmode="decimal" placeholder="Amount" style="width:130px" required><button class="btn sm" name="do" value="pay">I paid this</button><label class="check small"><input type="checkbox" name="log" value="1"> Add it to my payments</label></form></div>
+      <details class="more"><summary class="small">{% icon "pencil" %} Change details</summary><form method="post" action="{% url 'change_debt' d.id %}" class="grid2">{% csrf_token %}{% for f in d.form %}{% include "parts/field.html" with field=f %}{% endfor %}<div class="acts full"><button class="btn sm" name="do" value="edit">Save</button><button class="plain" name="do" value="delete" formnovalidate>Remove this debt</button></div></form></details></section>{% endfor %}
+    {% else %}<section class="card empty">{% icon "circle-check" %}<h2>No debts on your map</h2><p>If you have none, lovely. If you do, writing it down is the hardest step, and you only do it once.</p></section>{% endif %}
+    {% if cleared %}<p class="note good">{% icon "party-popper" %}<span>Cleared: {% for d in cleared %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. That took real work.</span></p>{% endif %}
+  </div>
+  <section class="card"><h2>Add a debt</h2><p class="soft">Rough numbers are fine. You can fix them later.</p><form method="post" class="stack tight">{% csrf_token %}{% for f in form %}{% include "parts/field.html" with field=f %}{% endfor %}<button class="btn">Add to my map</button></form></section>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% load kosha %}
+{% block body_class %}out{% endblock %}
+{% block nav %}{% if user.is_authenticated %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn line sm">Sign out</button></form>{% else %}<a class="btn line sm" href="{% url 'login' %}">Sign in</a>{% endif %}{% endblock %}
+{% block tabs %}{% endblock %}

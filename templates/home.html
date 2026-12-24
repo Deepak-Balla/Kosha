@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% load kosha %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<section class="night hero">
+  <div class="hero-text">
+    <p class="soft">Hi {{ user.first_name }}</p>
+    <h1>{{ s.headline|amts }}</h1>
+    {% if s.has_data %}
+    <p class="label">{% if f.safe_today > 0 %}Safe to spend today{% elif f.safe_per_day %}You've used today's amount{% else %}Safe to spend today{% endif %}</p>
+    <span class="safe {% if f.safe_today <= 0 %}none{% endif %}">{% if f.safe_today > 0 %}{% amt f.safe_today %}{% else %}{% amt 0 %}{% endif %}</span>
+    <p class="soft">{% if f.safe_per_day %}{% if f.spent_today %}{% amt f.spent_today %} spent so far today. {% endif %}That's {% amt f.safe_per_day %} a day for {{ f.days_left }} day{{ f.days_left|pluralize }}.{% else %}Everything you have is needed for bills before payday.{% endif %}</p>
+    <details class="more how"><summary>How we got this {% icon "chevron-down" "turn" %}</summary>
+      <dl class="sum">
+        <div><dt>In your everyday accounts</dt><dd>{% amt s.everyday %}</dd></div>
+        {% if s.set_aside %}<div><dt>Set aside in jars</dt><dd>−{% amt s.set_aside %}</dd></div>{% endif %}
+        {% if f.spent_today %}<div><dt>Already spent today</dt><dd>+{% amt f.spent_today %}</dd></div>{% endif %}
+        {% if f.incoming %}<div><dt>Coming in before then</dt><dd>+{% amt f.incoming %}</dd></div>{% endif %}
+        <div><dt>Bills and plans before {{ s.until|short_day }}</dt><dd>−{% amt f.committed %}</dd></div>
+        <div><dt>A little kept back, just in case</dt><dd>−{% amt f.buffer %}</dd></div>
+        <div class="total"><dt>Shared over {{ f.days_left }} day{{ f.days_left|pluralize }}</dt><dd>{% amt f.even_per_day %} a day</dd></div>
+      </dl>
+      {% if f.pinch %}<p class="soft" style="max-width:46ch">Some of that money hasn't arrived yet. Until more comes in on {{ f.pinch|short_day }}, you really have {% amt f.raw_per_day %} a day.</p>{% endif %}
+      {% if f.capped %}<p class="soft" style="max-width:46ch">You could spend {% amt f.raw_per_day %} a day, but we show {% amt f.safe_per_day %}, a little above your usual. The rest can work for you.</p>{% endif %}
+    </details>
+    {% endif %}
+  </div>
+  <div>{% house s.floors %}<p class="under-house">You're on floor {{ s.floor.n }}: <b>{{ s.floor.name }}</b></p></div>
+</section>
+
+<div class="cols home-cols" style="margin-top:20px">
+  <div class="stack">
+    {% if move %}
+    <section class="card move o1" aria-labelledby="move-title">
+      <p class="over">{% icon "lightbulb" %} Your next move</p>
+      <h2 id="move-title">{{ move.title|amts }}</h2>
+      <p class="soft">{{ move.body|amts }}</p>
+      <form class="acts" method="post" action="{% url 'answer_move' %}">{% csrf_token %}<input type="hidden" name="key" value="{{ move.key }}">
+        {% if move.link %}<a class="btn lamp" href="{{ move.link }}">{{ move.yes }}</a>{% else %}<button class="btn lamp" name="reply" value="accepted">{{ move.yes }}</button>{% endif %}
+        {% if move.love %}<button class="btn line" name="reply" value="protected">{% icon "heart" %} I love this, keep it</button>{% endif %}
+        {% if move.no != "Not now, thanks" %}<button class="plain" name="reply" value="later">Not now</button>{% endif %}
+        <button class="plain" name="reply" value="dismissed">{{ move.no }}</button>
+      </form>
+    </section>
+    {% elif resting %}
+    <section class="card move rest o1"><p class="over">{% icon "circle-check" %} Done for today</p><h2>{{ done.title|amts }}</h2><p class="soft">That's enough for one day. Kosha will have something new tomorrow.</p>{% if more %}<a href="?more=1">Show me one more</a>{% endif %}</section>
+    {% elif s.has_data %}
+    <section class="card move rest o1"><p class="over">{% icon "circle-check" %} Nothing to fix today</p><h2>You're on top of things</h2><p class="soft">Enjoy your day. We'll speak up when something needs you.</p></section>
+    {% endif %}
+
+    <section class="card o3" id="road">
+      <div class="card-head"><h2>{% if user.irregular %}Your next 30 days{% else %}Your road to payday{% endif %}</h2><span class="soft">{{ f.days_left }} day{{ f.days_left|pluralize }} to go</span></div>
+      <p class="soft">Where your everyday money is heading, if you spend like you usually do.{% if f.dues %} Dots are bills.{% endif %}</p>
+      {{ chart|json_script:"road-data" }}
+      <div class="chart" data-chart="road-data" role="img" aria-label="{{ s.headline }}"></div>
+      <details class="more" style="margin-top:12px"><summary class="small">See it as a list {% icon "chevron-down" "turn" %}</summary>
+        <div class="scroll"><table><thead><tr><th>Day</th><th>Going out or in</th><th class="num">Likely left</th></tr></thead><tbody>{% for d in chart.points %}<tr><td>{{ d.short }}</td><td>{% for x in d.dues %}{{ x.name }} {{ x.text|amts }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="soft">Everyday spending</span>{% endfor %}</td><td class="num">{{ d.text|amts }}</td></tr>{% endfor %}</tbody></table></div>
+      </details>
+    </section>
+    <section class="card o5">
+      <div class="card-head"><h2>Latest</h2><a href="{% url 'activity' %}">See everything</a></div>
+      {% if recent %}<ul class="rows">{% for t in recent %}<li><span class="tile {% if t.category in s.tastes and s.tastes|get:t.category == 'joy' %}joy{% endif %}">{% icon t.cat.icon %}</span><span class="main"><b>{{ t.merchant }}</b><span>{{ t.date|nice_day:s.today|capfirst }}</span></span><span class="num">{% signed t.amount %}</span></li>{% endfor %}</ul>
+      {% else %}<p class="soft">Nothing yet. <a href="{% url 'add_statement' %}">Add a bank statement</a> or type your first spend above.</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card o2">
+      <h2>Spent something?</h2>
+      <form class="quick" method="post" action="{% url 'quick_add' %}">{% csrf_token %}<label class="sr" for="quick">What did you spend?</label><input id="quick" name="text" maxlength="700" placeholder="{{ examples.0 }}" autocomplete="off" required><button class="btn">Add</button></form>
+      <div class="egs">{% for e in examples %}<button class="eg" type="button" data-fill="quick" data-text="{{ e }}">{{ e }}</button>{% endfor %}</div>
+      <p class="small soft" style="margin-top:12px">You can paste a bank SMS here too.</p>
+    </section>
+    <section class="card o4">
+      <div class="card-head"><h2>Coming up</h2><a href="{% url 'regular' %}">All regular payments</a></div>
+      {% if soon %}<ul class="rows">{% for d in soon %}<li><span class="tile">{% if d.kind == "plan" %}{% icon "calendar-heart" %}{% elif d.kind == "loan" %}{% icon "credit-card" %}{% elif d.kind == "subscription" %}{% icon "repeat" %}{% else %}{% icon "receipt" %}{% endif %}</span><span class="main"><b>{{ d.name }}</b><span>{{ d.day|nice_day:s.today|capfirst }}</span></span><span class="num">{% amt d.amount %}</span></li>{% endfor %}</ul>
+      {% else %}<p class="soft">No bills in the next 3 weeks that we know of. <a href="{% url 'regular' %}">Add one</a></p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

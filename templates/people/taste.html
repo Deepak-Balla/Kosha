@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}What you love{% endblock %}
+{% block main %}
+<a class="crumb" href="{% url 'you' %}">{% icon "chevron-left" %}You</a>
+<div class="head"><div><h1>What you love</h1><p>Spend on what you love, save on what you don't care about. Kosha only ever suggests cutting the second kind.</p></div></div>
+{% if all %}<section class="card" style="margin-bottom:20px"><h2>A usual month of choices</h2>
+  <div class="split" role="img" aria-label="How your spending splits between love, fine and don't care">{% if total.joy %}<i class="c-joy" style="flex:{{ total.joy }}"></i>{% endif %}{% if total.neutral %}<i class="c-neutral" style="flex:{{ total.neutral }}"></i>{% endif %}{% if total.indifferent %}<i class="c-indifferent" style="flex:{{ total.indifferent }}"></i>{% endif %}</div>
+  <p class="legend"><span style="--c:var(--data-joy)">Love it {% amt total.joy %}</span><span style="--c:var(--data-rest)">It's fine {% amt total.neutral %}</span><span style="--c:var(--data)">Don't care {% amt total.indifferent %}</span></p></section>{% endif %}
+<form class="card" method="post">{% csrf_token %}<ul class="rows">{% for r in rows %}<li style="flex-wrap:wrap"><span class="tile {% if r.feeling == 'joy' %}joy{% endif %}">{% icon r.cat.icon %}</span><span class="main" style="min-width:150px"><b>{{ r.cat.label }}</b><span>{% if r.monthly %}about {% amt r.monthly %} a month{% else %}nothing lately{% endif %}</span></span>
+<span class="seg" role="radiogroup" aria-label="{{ r.cat.label }}">{% for v, l in feelings %}<label><input type="radio" name="{{ r.cat.slug }}" value="{{ v }}" {% if r.feeling == v %}checked{% endif %}>{{ l }}</label>{% endfor %}</span></li>{% endfor %}</ul><button class="btn" style="margin-top:18px">Save</button></form>
+{% endblock %}

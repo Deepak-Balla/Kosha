@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% load kosha %}{% block title %}Ask{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Ask Kosha</h1><p>About your own money, or any money word you've never dared to ask about.</p></div>{% if history %}<form method="post" action="{% url 'clear_chat' %}">{% csrf_token %}<button class="plain">Clear conversation</button></form>{% endif %}</div>
+<div class="hello" style="max-width:760px">
+  <div class="talk" data-talk aria-live="polite">{% for m in history %}<p class="said {% if m.mine %}me{% endif %}">{{ m.text|amts }}</p>{% empty %}<p class="said">Hi {{ user.first_name }}. What would you like to know?</p>{% endfor %}</div>
+  <div class="egs" style="margin-bottom:14px">{% for q in suggestions %}<button class="eg" type="button" data-ask="{{ q }}">{{ q }}</button>{% endfor %}</div>
+  <form class="ask-bar quick" method="post" data-ask-form>{% csrf_token %}<label class="sr" for="question">Your question</label><input id="question" name="question" maxlength="500" placeholder="Can I afford 2,000 shoes?" autocomplete="off" required><button class="btn">{% icon "send" %}<span class="sr">Ask</span></button></form>
+  <p class="small soft" style="margin-top:18px">{% if ai %}Answers are written by AI from your real numbers. It can get wording wrong, so check anything important.{% else %}Answers come from your own numbers and never leave this server.{% endif %}</p>
+</div>
+{% endblock %}
