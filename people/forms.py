@@ -12,8 +12,14 @@ from .models import User
 
 
 class SignupForm(forms.Form):
-    email = forms.EmailField(label="Email", widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}))
+    email = forms.EmailField(label="Email", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     password = forms.CharField(label="Choose a password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}), help_text="At least 8 characters.")
+    agree = forms.BooleanField(error_messages={"required": "Please tick the box first, so we know you agree."})
+
+    def __init__(self, *args, by_code=False, **kw):
+        super().__init__(*args, **kw)
+        if by_code:                     # with Supabase the password is chosen after the code, once we know whose address it is
+            del self.fields["password"]
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -22,6 +28,8 @@ class SignupForm(forms.Form):
         return email
 
     def clean_password(self):
+        if len(self.cleaned_data["password"]) > 200:
+            raise forms.ValidationError("That password is too long.")
         validate_password(self.cleaned_data["password"], User(email=self.data.get("email", "")))
         return self.cleaned_data["password"]
 

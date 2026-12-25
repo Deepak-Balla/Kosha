@@ -1,0 +1,21 @@
+{% load static kosha %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My balance · Kosha</title><meta name="theme-color" content="#0a3335">
+  <link rel="manifest" href="{% url 'manifest' %}"><link rel="icon" href="{% static 'img/mark.svg' %}" type="image/svg+xml"><link rel="apple-touch-icon" href="{% static 'img/icon-192.png' %}">
+  <script src="{% static 'js/early.js' %}"></script><link rel="stylesheet" href="{% static 'css/kosha.css' %}">
+  <script src="{% static 'js/kosha.js' %}" defer></script><script src="{% static 'js/widget.js' %}" defer></script>
+</head>
+<body class="widget-page"{% if user.lock_pin %} data-lock="{% url 'unlock' %}" data-awake="{% url 'awake' %}"{% endif %}>
+<main class="widget" data-widget="{% url 'live' %}">
+  <header><a class="logo" href="{% url 'home' %}" target="_blank" title="Open Kosha">{% include "parts/mark.html" %}<span>Kosha</span></a>
+    <button class="round" type="button" data-pin hidden title="Keep on top of other windows">{% icon "pin" %}<span class="sr">Keep on top of other windows</span></button>
+    <button class="round" type="button" data-hide-amounts aria-pressed="false" title="Hide amounts"><span data-shown>{% icon "eye" %}</span><span data-hidden hidden>{% icon "eye-off" %}</span><span class="sr">Hide amounts</span></button></header>
+  <section data-widget-body aria-live="off">{% include "parts/widget.html" %}</section>
+  <form class="quick" method="post" action="{% url 'quick_add' %}" data-widget-form>{% csrf_token %}<label class="sr" for="wq">Spent something?</label><input id="wq" name="text" maxlength="700" placeholder="Spent? {{ examples.0 }}" autocomplete="off" required><button class="btn lamp">Add</button></form>
+  <p class="said-small" role="status" data-widget-note></p>
+</main>
+<p class="widget-away" hidden>Your balance is floating on top of your other windows. Close it there to bring it back here. Keep this window open.</p>
+</body>
+</html>

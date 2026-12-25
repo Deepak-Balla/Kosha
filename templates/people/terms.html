@@ -1,0 +1,9 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}Terms{% endblock %}
+{% block main %}<article class="prose"><h1>Terms, in plain words</h1>
+<ul><li><b>Kosha explains and suggests.</b> It isn’t a bank or a licensed financial adviser. Big decisions deserve a qualified person too.</li>
+<li><b>Its forecasts are estimates.</b> They’re worked out from what you enter, so they’re only as right as that. Your bank’s figure is always the real one.</li>
+<li><b>You decide.</b> Kosha can’t move money, pay bills or cancel anything for you.</li>
+<li><b>Keep your sign-in to yourself.</b> Never share a code. Nobody from Kosha will ask for one.</li>
+<li><b>Use it for your own money,</b> and don’t try to break it or get into anyone else’s account.</li>
+<li><b>You can leave any time</b> and take your data with you.</li></ul>
+<p class="soft">{% if owner %}Kosha is provided by {{ owner }}, as it is.{% else %}Kosha is provided as it is, by whoever runs this copy.{% endif %} See also the <a href="{% url 'privacy' %}">privacy page</a>.</p></article>{% endblock %}

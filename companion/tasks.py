@@ -9,7 +9,7 @@ from django.utils import timezone
 from ledger.services import refresh_recurring
 from people.models import User
 
-from . import alerts
+from . import alerts, devices
 from .snapshot import Snapshot
 
 log = logging.getLogger("kosha")
@@ -35,6 +35,7 @@ def look_after(user_id):
         refresh_recurring(user)
         alerts.check(Snapshot(user))
         alerts.email(user)
+        devices.tell(user)
     except Exception:
         log.exception("Morning check failed for user %s", user_id)   # one person's problem must not stop the rest
         return

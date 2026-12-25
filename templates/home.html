@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load kosha %}
 {% block title %}Home{% endblock %}
 {% block main %}
-<section class="night hero">
+<section class="night hero" data-home>
   <div class="hero-text">
     <p class="soft">Hi {{ user.first_name }}</p>
     <h1>{{ s.headline|amts }}</h1>
@@ -64,6 +64,7 @@
   </div>
 
   <div class="stack">
+    {% include "parts/balance.html" %}
     <section class="card o2">
       <h2>Spent something?</h2>
       <form class="quick" method="post" action="{% url 'quick_add' %}">{% csrf_token %}<label class="sr" for="quick">What did you spend?</label><input id="quick" name="text" maxlength="700" placeholder="{{ examples.0 }}" autocomplete="off" required><button class="btn">Add</button></form>

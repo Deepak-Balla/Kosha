@@ -1,9 +1,12 @@
 """Warnings before something goes wrong, not after."""
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.mail import send_mail
 
 from engine.dates import day_name
 
+from . import balance
 from .models import Alert
 
 
@@ -36,6 +39,10 @@ def check(s):
         days = (p.day - s.today).days
         if days <= 21:
             new.append(_add(u, f"plan:{p.id}", "info", f"{p.name} is {day_name(p.day, s.today)}", f"You planned {m(p.amount)} for it.", "/plan/calendar/"))
+    old = max((a for a in balance.picture(s)["accounts"] if a.spendable and a.old), key=lambda a: a.age, default=None)
+    if old:
+        new.append(_add(u, f"balance:{old.id}:{s.today - timedelta(days=old.age)}", "info", f"Is {old.name} still right?",
+                        f"You last checked its balance {old.checked}. A quick look keeps your forecast honest.", "/#balance"))
     if s.cushion_saved and s.cushion_saved >= s.monthly_needs:
         new.append(_add(u, "cushion:month", "good", "Your cushion now covers a full month", "If something goes wrong, you have time to think. That's a big deal.", "/plan/cushion/"))
     if s.today.day <= 5 and s.data_days > 35:
@@ -46,7 +53,7 @@ def check(s):
 def email(user):
     """Send unsent warnings in one message."""
     waiting = list(user.alerts.filter(emailed=False, tone="warn", read=False))
-    if not waiting or not user.email_alerts or user.is_demo:
+    if not waiting or not user.email_alerts or not user.email or user.is_demo:
         return 0
     lines = [f"Hi {user.first_name},", ""]
     for a in waiting:

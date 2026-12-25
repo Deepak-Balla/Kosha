@@ -141,6 +141,19 @@ class Snapshot:
         spend = [(t.date, -t.amount) for t in self.everyday_spend]
         return forecast.daily_pace(spend, self.today, fallback=self.user.weekly_spend // 7)
 
+    def balance_days(self, days):
+        """[(day, everyday money at the end of it)], oldest first, going back no further than the payments we know."""
+        spend, by_day = {a.id for a in self.accounts if a.spendable}, defaultdict(int)
+        for t in self.txns:
+            if t.account_id in spend:
+                by_day[t.date] += t.amount
+        out, left = [], self.everyday
+        for i in range(min(days, self.data_days + 1)):
+            day = self.today - timedelta(days=i)
+            out.append((day, left))
+            left -= by_day.get(day, 0)
+        return out[::-1]
+
     # ------------------------------------------------------------ income
     @cached_property
     def _incomes(self):

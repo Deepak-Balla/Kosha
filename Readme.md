@@ -7,21 +7,19 @@ It climbs five floors with you: make it to payday → build a cushion → escape
 
 ## Run it
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Python 3.
-
-1. Open Docker Desktop and wait until it says **Engine running**.
-2. Double-click `start.bat`. The first time takes a few minutes. Kosha then opens at <http://localhost:8000>.
-3. Tap **Look around as Ravi** to look around, or **Start, it's free** to use your own.
-
-To stop, double-click `stop.bat`. Your data stays.
-
-On Mac or Linux, or if you prefer typing:
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. In this folder:
 
 ```
-python setup_env.py                 # once: makes .env with random secrets
-docker compose up -d --build --wait
-docker compose stop
+docker compose up --build
 ```
+
+Then open **<http://localhost:8001>**. The first time takes a few minutes. There's nothing to set up: Kosha makes its own
+secret keys and prepares its database.
+
+Tap **Look around as Ravi** to look around with made-up money, or **Start, it's free** to use your own.
+
+To stop, press `Ctrl+C`. After the first time you can also use the ▶ and ■ buttons next to **kosha** in Docker Desktop. To
+run it in the background, use `docker compose up -d --build`, and `docker compose down` to stop. Your data stays either way.
 
 ### Without Docker
 
@@ -44,15 +42,32 @@ Then open <http://localhost:8010>.
 |---|---|
 | See what's happening | `docker compose logs -f web worker` |
 | Make an admin (then open `/admin/`) | `docker compose exec web python manage.py createsuperuser` |
-| Back up the data | `docker compose exec -T db pg_dump -U kosha kosha > backup.sql` |
+| Back up the data | `docker compose exec db pg_dump -U kosha -Fc -f /tmp/kosha.dump kosha`, then `docker compose cp db:/tmp/kosha.dump kosha.dump` |
+| Bring a backup back (replaces what's there) | `docker compose cp kosha.dump db:/tmp/kosha.dump`, then `docker compose exec db pg_restore -U kosha -d kosha --clean --if-exists /tmp/kosha.dump` |
 | Run the tests (no Docker) | `.venv\Scripts\python manage.py test` |
-| Use another port | set `PORT` in `.env`, then start again |
+| Use another port | put `PORT=8002` in a file named `.env`, then start again |
 
-`docker compose down -v` **deletes all the data**. Use `stop` for everyday stopping.
+`docker compose down -v` **deletes all the data**. Leave out the `-v` for everyday stopping.
 
 Forgot a password? With no email server set in `.env`, the reset link appears in `docker compose logs web`.
 
 `samples/` has made-up bank statements (Excel, CSV and PDF) to try the upload with.
+
+## Signing in
+
+Email and password work straight away. So does a mobile number: on your own computer the code simply appears on screen.
+Google, email codes, WhatsApp and SMS switch on when you add their keys: see [Ways to sign in](docs/SIGN-IN-SETUP.md).
+
+Under **You**, people can add a mobile number or email, set an app lock PIN, and sign out their other devices.
+
+## Your balance, always in sight
+
+- The **wallet button** at the top of every page shows what's in your everyday accounts.
+- The **Your balance** card on the home screen shows the last month and each account. Tap an account to check it against
+  your bank app and fix it if it's off.
+- **Open as a widget** gives you a small window with your balance, what's safe to spend today and a box to add spending.
+  In Chrome and Edge, its pin button keeps it on top of other windows.
+- Installed as an app, press and hold (or right-click) the Kosha icon for **My balance**.
 
 ## Optional: AI answers
 
@@ -65,11 +80,11 @@ ten read-only tools. It can't change anything, and it isn't sent the person's em
 | Folder | What's in it |
 |---|---|
 | `engine/` | All the money maths in plain Python. No database |
-| `people/` | Accounts, the first chat, settings, export, the demo |
+| `people/` | Signing in, app lock, the first chat, settings, export, the demo |
 | `ledger/` | Bank accounts, payments, statements, regular payments |
-| `companion/` | The home screen, moves, plans, what-ifs, Ask Kosha, reminders |
+| `companion/` | The home screen, the balance widget, moves, plans, what-ifs, Ask Kosha, reminders |
 | `templates/`, `static/` | The pages, styles and a little JavaScript. No build step |
-| `docs/` | [How the numbers work](docs/HOW-THE-NUMBERS-WORK.md) |
+| `docs/` | [How the numbers work](docs/HOW-THE-NUMBERS-WORK.md), [Ways to sign in](docs/SIGN-IN-SETUP.md) |
 
 Built with Django, Postgres, Redis, Celery and Docker.
 

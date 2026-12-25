@@ -1,0 +1,5 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}Email me a code{% endblock %}
+{% block main %}<div class="narrow"><h1>Sign in without a password</h1><p class="soft" style="margin:8px 0 24px">We’ll email you a 6-digit code. A new address makes a new account.</p>
+<form class="card" method="post" data-busy="Sending">{% csrf_token %}{% if problem %}<p class="note warn" role="alert">{% icon "info" %}<span>{{ problem }}</span></p>{% endif %}<input type="hidden" name="next" value="{{ next }}">
+<div class="field"><label for="email">Email</label><input id="email" type="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254" required autofocus></div><button class="btn wide">Email me a code</button></form>
+<p style="margin-top:18px"><a href="{% url 'login' %}">Use my password instead</a></p></div>{% endblock %}

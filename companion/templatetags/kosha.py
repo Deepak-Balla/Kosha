@@ -64,6 +64,25 @@ def times(n):
     return range(int(n))
 
 
+@register.simple_tag
+def spark(days):
+    """A small line of the last weeks' balances. The words beside it say the same, so it's hidden from screen readers."""
+    if len(days) < 4:
+        return ""
+    values = [v for _, v in days]
+    low, high = min(values), max(values)
+    span = (high - low) or 1
+    points = [(i * 300 / (len(values) - 1), 6 + (high - v) * 44 / span if high != low else 28) for i, v in enumerate(values)]
+    line = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in points)
+    return format_html('<div class="spark" aria-hidden="true"><svg viewBox="0 0 300 56" preserveAspectRatio="none"><path class="under" d="{}L300 56L0 56Z"/><path class="over" d="{}"/></svg>'
+                       '<i style="top:{}%"></i></div>', line, line, f"{points[-1][1] * 100 / 56:.1f}")
+
+
+@register.filter
+def absolute(n):
+    return abs(n)
+
+
 # ---------------------------------------------------------------- the house
 _TIERS = [(332, 11), (276, 9), (220, 7), (164, 5), (108, 3)]     # width, windows: ground floor first
 _H = 44

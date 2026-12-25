@@ -1,11 +1,14 @@
+from datetime import timedelta
+
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.conf import settings
+from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from companion.forms import AccountForm, PaymentForm, RegularForm
+from companion.forms import AccountForm, BalanceForm, PaymentForm, RegularForm
 from companion.web import back, oops, say, slow_down, snap
 from engine import dates, textin
 from engine.categories import CATEGORIES, CHOICES
@@ -57,17 +60,21 @@ def activity(request):
 @require_POST
 def quick_add(request):
     """'250 chai', or a pasted bank message."""
-    s = snap(request)
+    s, small = snap(request), "application/json" in request.headers.get("Accept", "")      # small: the widget is asking
     parsed = textin.quick(request.POST.get("text", "")[:700], request.user.currency, s.today, request.user.pack.day_first)
-    if parsed.problem:
-        oops(request, parsed.problem)
-    elif not s.main_account:
-        oops(request, "Add an account first, then you can log payments.")
+    problem = parsed.problem or ("" if s.main_account else "Add an account first, then you can log payments.")
+    if problem:
+        if small:
+            return JsonResponse({"error": problem}, status=400)
+        oops(request, problem)
     else:
         t = services.record(request.user, s.main_account, parsed.day, parsed.amount, parsed.description, parsed.source)
         services.refresh_recurring(request.user)
         verb = "in from" if t.amount > 0 else "for"
-        say(request, f"{s.money(abs(t.amount), True)} {verb} {t.merchant}, {dates.day_name(t.date, s.today)}. Filed under {t.cat.label}.")
+        done = f"{s.money(abs(t.amount), True)} {verb} {t.merchant}, {dates.day_name(t.date, s.today)}. Filed under {t.cat.label}."
+        if small:
+            return JsonResponse({"ok": True, "text": done})
+        say(request, done)
     return back(request)
 
 
@@ -257,8 +264,33 @@ def change_account(request, pk):
         d = form.cleaned_data
         a.name, a.kind = d["name"], d["kind"]
         a.save(update_fields=["name", "kind"])
-        a.set_balance(d["balance"])
+        if d["balance"] != a.balance:
+            a.set_balance(d["balance"])
         say(request, f"{a.name} updated.")
     else:
         oops(request, form.first_error)
     return redirect("accounts")
+
+
+@login_required
+@require_POST
+def check_balance(request, pk):
+    """From the balance card: 'yes, still right', or what the bank app really says."""
+    a = get_object_or_404(request.user.accounts, pk=pk)
+    if request.POST.get("do") == "same":
+        a.still_right()
+        say(request, "Thanks. Your forecast is standing on solid ground.")
+        return back(request)
+    form = BalanceForm(request.POST, user=request.user)
+    if not form.is_valid():
+        oops(request, form.first_error)
+        return back(request)
+    now, gap, money = form.cleaned_data["balance"], a.balance - form.cleaned_data["balance"], request.user.money
+    if request.POST.get("log") and gap > 0 and a.spendable:
+        # Yesterday, not today: it was spent some time since the last check, and shouldn't use up what's safe to spend today.
+        services.record(request.user, a, request.user.today() - timedelta(days=1), -gap, "Forgotten small things", category="other")
+        say(request, f"{a.name} is now {money(now, True)}. We added {money(gap, True)} of forgotten spending under yesterday.")
+    else:
+        say(request, f"{a.name} is now {money(now, True)}." + (f" That's {money(abs(gap), True)} {'less' if gap > 0 else 'more'} than we had." if gap else ""))
+    a.set_balance(now)
+    return back(request)

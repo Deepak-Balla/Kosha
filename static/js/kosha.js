@@ -206,3 +206,105 @@ if (askForm) {
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+/* ---------- your balance: the small window, and pages that keep up with it ---------- */
+const koshaNews = "BroadcastChannel" in window ? new BroadcastChannel("kosha") : null;
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("[data-popout]");
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia("(max-width: 860px)").matches) return;      // on a phone it's an ordinary page
+  if (window.open(link.href, "kosha-widget", "popup,width=360,height=500")) { e.preventDefault(); $("#purse")?.hidePopover?.(); }
+});
+const purse = $("[data-purse]");
+if (purse && koshaNews) koshaNews.addEventListener("message", async (e) => {
+  if (e.data === "locked") return;
+  const typing = $$("input:not([type=hidden],[type=checkbox],[type=radio]), textarea").some((i) => i.value && i.value !== i.defaultValue);
+  if ($("[data-home]") && !typing) return location.reload();
+  if ($("[data-home]")) {                       // someone is typing: refresh only the parts they're not typing in
+    const page = await fetch(location.href, { headers: { "X-By-Itself": "1" } }).then((r) => (r.ok && !r.redirected ? r.text() : "")).catch(() => "");
+    const fresh = new DOMParser().parseFromString(page, "text/html");
+    for (const part of ["[data-home]", "#balance"]) {
+      const old = $(part), now = fresh.querySelector(part);
+      if (old && now && !$$("input", old).some((i) => i.value && i.value !== i.defaultValue && i.type !== "hidden")) old.replaceWith(document.adoptNode(now));
+    }
+  }
+  const r = await fetch(purse.dataset.purse, { headers: { "X-By-Itself": "1" } }).catch(() => null);
+  if (r?.ok && !r.redirected) purse.innerHTML = await r.text();
+});
+
+document.addEventListener("focusin", (e) => {        // moving on with the Tab key closes the panel
+  const panel = $("#purse");
+  if (panel?.matches(":popover-open") && !panel.contains(e.target) && !e.target.closest(".purse")) panel.hidePopover();
+});
+
+/* ---------- signing in ---------- */
+$$("[data-peek]").forEach((b) => {
+  const input = document.getElementById(b.dataset.peek);
+  b.hidden = false;
+  b.addEventListener("click", () => {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-pressed", show);
+  });
+});
+// Back from a link in Supabase's email: the proof is in the address. Take it out of there, and hand it to the server.
+const linkForm = $("[data-from-link]");
+if (linkForm && location.hash.includes("access_token=")) {
+  const token = new URLSearchParams(location.hash.slice(1)).get("access_token");
+  history.replaceState(null, "", location.pathname);
+  linkForm.elements.token.value = token;
+  linkForm.submit();
+}
+// On Android, Chrome can read the code from the SMS and fill it in.
+const smsCode = $("[data-sms-code]");
+if (smsCode && "OTPCredential" in window) navigator.credentials.get({ otp: { transport: ["sms"] } }).then((c) => { if (c?.code) smsCode.value = c.code; }).catch(() => {});
+
+/* ---------- app lock: hide the page when nobody has touched it for 5 minutes ---------- */
+if (document.body.dataset.lock) {
+  let touched = Date.now(), told = Date.now();
+  const lock = () => { if (!$("[data-locked]")) location.href = `${document.body.dataset.lock}?next=${encodeURIComponent(location.pathname + location.search)}`; };
+  const lockIfOld = () => { if (Date.now() - touched > 5 * 60_000 + 2000) lock(); };
+  if ($("[data-locked]")) koshaNews?.postMessage("locked");          // every other open page hides too
+  koshaNews?.addEventListener("message", (e) => { if (e.data === "locked") lock(); });
+  const touch = () => {
+    lockIfOld();
+    touched = Date.now();
+    if (touched - told > 90_000) { told = touched; fetch(document.body.dataset.awake).then((r) => { if (r.status === 423) lock(); }).catch(() => {}); }
+  };
+  ["pointerdown", "keydown", "scroll", "pointermove"].forEach((e) => addEventListener(e, touch, { passive: true }));
+  setInterval(lockIfOld, 10_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) lockIfOld(); });
+}
+
+/* ---------- alerts on this device ---------- */
+const pushBox = $("[data-push]");
+if (pushBox) (async () => {
+  const button = $("button", pushBox), words = $("span", button), hint = $("[role=status]", pushBox);
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  if (apple && !installed) { hint.textContent = "On an iPhone, first add Kosha to your Home Screen (Share, then Add to Home Screen) and open it from there."; return; }
+  if (!pushBox.dataset.push || !("serviceWorker" in navigator) || !("PushManager" in window)) { hint.textContent = "This browser can't show alerts here."; return; }
+  const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": $("[name=csrfmiddlewaretoken]").value }, body: JSON.stringify(data) });
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  let on = Boolean(sub) && "on" in pushBox.dataset;               // the browser may still hold the last person's
+  const show = () => { words.textContent = on ? "Alerts are on for this device. Turn off" : "Turn on alerts on this device"; button.disabled = false; };
+  show();
+  button.addEventListener("click", async () => {
+    button.disabled = true; hint.textContent = "";
+    try {
+      if (on) { await post(pushBox.dataset.unsubscribe, { endpoint: sub.endpoint }); await sub.unsubscribe(); sub = null; on = false; }
+      else {
+        if (sub) { await sub.unsubscribe(); sub = null; }
+        if ((await Notification.requestPermission()) !== "granted") { hint.textContent = "Your browser is blocking alerts from Kosha. Allow them in its settings, then try again."; return; }
+        const key = Uint8Array.from(atob(pushBox.dataset.push.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+        hint.textContent = "Asking your browser…";
+        const slow = new Promise((_, no) => setTimeout(no, 20_000));     // some browsers never answer
+        const made = await Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), slow]);
+        const r = await post(pushBox.dataset.subscribe, made.toJSON());
+        if (!r.ok) { await made.unsubscribe(); hint.textContent = r.status === 400 ? (await r.json()).error : "That didn't work. Please try again."; return; }
+        sub = made; on = true;
+        hint.textContent = (await r.json()).sent ? "We've sent you a first one." : "On, but the first alert couldn't be sent. Kosha will keep trying each morning.";
+      }
+    } catch { hint.textContent = "Your browser couldn't turn alerts on. Try again in a minute."; }
+    finally { show(); }
+  });
+})();

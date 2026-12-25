@@ -8,3 +8,17 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode === "navigate") e.respondWith(fetch(e.request).catch(() => caches.match("{% url 'offline' %}")));
   else if (new URL(e.request.url).pathname.startsWith("/static/")) e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });
+// Alerts sent by companion/devices.py. They never carry amounts.
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* an empty push */ }
+  e.waitUntil(self.registration.showNotification(m.title || "Kosha", { body: m.body || "", tag: m.tag || "kosha", icon: "{% static 'img/icon-192.png' %}", badge: "{% static 'img/icon-192.png' %}", data: { url: m.url || "/" } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/", location.origin), target = url.origin === location.origin ? url.href : location.origin + "/";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((open) => {
+    const tab = open.find((c) => !new URL(c.url).pathname.startsWith("/widget/"));
+    return tab ? tab.focus().then((t) => t.navigate(target)).catch(() => self.clients.openWindow(target)) : self.clients.openWindow(target);
+  }));
+});

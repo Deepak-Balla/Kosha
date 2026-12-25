@@ -20,7 +20,7 @@ class Arriving(TestCase):
         cache.clear()
 
     def join(self, **changes):
-        self.client.post(reverse("signup"), {"email": "Meera@Example.com", "password": "chai-and-samosa"})
+        self.client.post(reverse("signup"), {"email": "Meera@Example.com", "password": "chai-and-samosa", "agree": "1"})
         return self.client.post(reverse("hello"), {**HELLO, **changes})
 
     def test_from_signup_to_home(self):
@@ -48,7 +48,7 @@ class Arriving(TestCase):
         self.assertContains(r, "Pick your next payday")
 
     def test_must_finish_hello_first(self):
-        self.client.post(reverse("signup"), {"email": "m@example.com", "password": "chai-and-samosa"})
+        self.client.post(reverse("signup"), {"email": "m@example.com", "password": "chai-and-samosa", "agree": "1"})
         self.assertRedirects(self.client.get(reverse("plan")), reverse("hello"))
 
     def test_money_pages_need_a_sign_in(self):
@@ -56,7 +56,7 @@ class Arriving(TestCase):
             self.assertEqual(self.client.get(reverse(name)).status_code, 302, name)
 
     def test_guessing_passwords_is_slowed(self):
-        codes = [self.client.post(reverse("login"), {"username": "x@example.com", "password": "no"}).status_code for _ in range(14)]
+        codes = [self.client.post(reverse("login"), {"email": "x@example.com", "password": "no"}).status_code for _ in range(14)]
         self.assertEqual((codes[0], codes[-1]), (200, 429))
 
     def test_password_reset_email(self):

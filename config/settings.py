@@ -2,9 +2,9 @@
 import os
 import sys
 from pathlib import Path
-from urllib.parse import unquote, urlparse
 
-from django.core.exceptions import ImproperlyConfigured
+from . import database
+from .keep import kept_secret
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -32,16 +32,17 @@ def listed(name, default=""):
 
 DEBUG = flag("DEBUG", False)
 TESTING = "test" in sys.argv
-SECRET_KEY = os.environ.get("SECRET_KEY", "")
-if not SECRET_KEY:
-    if DEBUG or TESTING:
-        SECRET_KEY = "only-for-development-on-this-computer"
-    else:
-        raise ImproperlyConfigured("SECRET_KEY is missing. Run: python setup_env.py")
+DATA_DIR = Path(os.environ.get("DATA_DIR") or BASE_DIR / "data")       # Kosha's own secrets; a volume in Docker
+# Signs sign-in cookies. Set SECRET_KEY yourself, or a random one is made once and kept in the data folder.
+SECRET_KEY = os.environ.get("SECRET_KEY") or ("only-for-tests" if TESTING else kept_secret(DATA_DIR, "secret_key.txt"))
 
-ALLOWED_HOSTS = listed("ALLOWED_HOSTS", "localhost,127.0.0.1")
+ALLOWED_HOSTS = listed("ALLOWED_HOSTS") or ["localhost", "127.0.0.1"]
 CSRF_TRUSTED_ORIGINS = listed("CSRF_TRUSTED_ORIGINS")
 HTTPS = flag("HTTPS")
+# Only answering to this computer's own name, so nobody on the internet can be using it.
+LOCAL_ONLY = not HTTPS and all(h in ("localhost", "127.0.0.1", "[::1]") for h in ALLOWED_HOSTS)
+# Behind a hosting service everyone seems to come from one address. This names the header its edge puts the real one in.
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip()
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -56,6 +57,7 @@ INSTALLED_APPS = [
     "companion",
 ]
 MIDDLEWARE = [
+    "config.middleware.HealthCheck",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "config.middleware.SafetyHeaders",
@@ -65,6 +67,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.middleware.AppLock",
     "config.middleware.FinishOnboarding",
 ]
 ROOT_URLCONF = "config.urls"
@@ -83,12 +86,7 @@ TEMPLATES = [{
 
 # --- data
 if os.environ.get("DATABASE_URL"):
-    _db = urlparse(os.environ["DATABASE_URL"])
-    DATABASES = {"default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": _db.path.lstrip("/"), "USER": unquote(_db.username or ""), "PASSWORD": unquote(_db.password or ""),
-        "HOST": _db.hostname, "PORT": _db.port or 5432, "CONN_MAX_AGE": 60, "CONN_HEALTH_CHECKS": True,
-    }}
+    DATABASES = {"default": database.from_url(os.environ["DATABASE_URL"])}
 else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "kosha.sqlite3"}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -118,7 +116,38 @@ AUTH_PASSWORD_VALIDATORS = [
 if TESTING:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+# --- ways to sign in (docs/SIGN-IN-SETUP.md). Email and password always work; each of these switches on when its keys are set.
+def _key(name):
+    return "" if TESTING else os.environ.get(name, "").strip()      # tests never talk to a real service
+
+
+# Google, straight from Google Cloud
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET = _key("GOOGLE_CLIENT_ID"), _key("GOOGLE_CLIENT_SECRET")
+# Supabase: checks passwords, sends email codes, and can do Google too. The secret key is only used to delete a sign-in.
+SUPABASE_URL = _key("SUPABASE_URL").rstrip("/").removesuffix("/rest/v1").removesuffix("/auth/v1")
+SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY = _key("SUPABASE_PUBLISHABLE_KEY"), _key("SUPABASE_SECRET_KEY")
+# Codes to a mobile number: WhatsApp (Meta's Cloud API) and SMS (Twilio)
+WHATSAPP_TOKEN, WHATSAPP_PHONE_ID = _key("WHATSAPP_TOKEN"), _key("WHATSAPP_PHONE_ID")
+WHATSAPP_TEMPLATE = os.environ.get("WHATSAPP_TEMPLATE") or "kosha_code"
+WHATSAPP_LANGUAGE = os.environ.get("WHATSAPP_LANGUAGE") or "en"
+WHATSAPP_API = (os.environ.get("WHATSAPP_API") or "https://graph.facebook.com/v24.0").rstrip("/")
+TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM = _key("TWILIO_SID"), _key("TWILIO_TOKEN"), _key("TWILIO_FROM")
+# Codes only go to these country codes, so nobody can run up the bill with codes sent abroad.
+PHONE_COUNTRY_CODES = [c.lstrip("+") for c in listed("PHONE_COUNTRY_CODES") or ["91"]]
+# Shows codes on screen instead of sending them. Only ever on your own computer.
+OTP_DEV_MODE = flag("OTP_DEV_MODE") and LOCAL_ONLY and not TESTING
+# Shown on the privacy page: who runs this Kosha, and where to write about personal data.
+SITE_OWNER, PRIVACY_CONTACT = os.environ.get("SITE_OWNER", "").strip(), os.environ.get("PRIVACY_CONTACT", "").strip()
+
+# --- phone alerts. The key makes itself (companion/push.py); set one only to share it between servers.
+VAPID_PRIVATE_KEY = _key("VAPID_PRIVATE_KEY")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "").strip()
+
 # --- safety
+# Browsers share cookies between ports, so Kosha's have their own names: otherwise signing in here would sign you out of
+# another Django app on this computer (like Ballava on port 8000), and the other way round.
+SESSION_COOKIE_NAME, CSRF_COOKIE_NAME = "kosha_session", "kosha_csrf"
+LOCK_AFTER = 5 * 60         # for people who set a PIN: ask for it after this many quiet seconds
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = HTTPS
@@ -153,7 +182,7 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = flag("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM") or "Kosha <hello@localhost>"
-SITE_URL = os.environ.get("SITE_URL") or "http://localhost:8000"
+SITE_URL = (os.environ.get("SITE_URL") or "http://localhost:8001").rstrip("/")
 
 # --- optional AI companion
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")

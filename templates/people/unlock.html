@@ -1,0 +1,4 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}Locked{% endblock %}
+{% block main %}<div class="narrow center" data-locked><span class="tile big">{% icon "lock" %}</span><h1>Kosha is locked</h1><p class="soft" style="margin:8px 0 24px">Type your PIN to carry on.</p>
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">{% if problem %}<p class="note warn" role="alert">{% icon "info" %}<span>{{ problem }}</span></p>{% endif %}<div class="field"><label class="sr" for="pin">PIN</label><input id="pin" class="code" type="password" name="pin" inputmode="numeric" autocomplete="off" minlength="4" maxlength="6" pattern="[0-9]*" required autofocus></div><button class="btn wide">Unlock</button></form>
+<p class="small soft" style="margin-top:18px">Forgot it? Sign out, sign in again, and set a new one under You.</p></div>{% endblock %}

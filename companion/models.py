@@ -115,6 +115,7 @@ class Alert(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     read = models.BooleanField(default=False)
     emailed = models.BooleanField(default=False)
+    pushed = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-id"]
@@ -130,3 +131,12 @@ class ChatMessage(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class PushSubscription(models.Model):
+    """A phone or browser that asked for alerts. The three texts are what the browser gave us."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="devices", **OWNER)
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)

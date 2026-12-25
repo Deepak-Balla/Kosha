@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
@@ -12,8 +13,8 @@ from engine import dates, debts as debt_engine, packs, whatif
 from engine.money import nice, parse, symbol, unit
 from ledger.services import record
 
-from . import alerts, chat, moves, story
-from .forms import DebtForm, GoalForm, KForm, MoneyField, PlanForm
+from . import alerts, balance, chat, moves, story
+from .forms import BalanceForm, DebtForm, GoalForm, KForm, MoneyField, PlanForm
 from .models import Debt, Move
 from .web import back, oops, say, slow_down, snap
 
@@ -40,8 +41,24 @@ def home(request):
     return render(request, "home.html", {
         "s": s, "f": s.forecast, "move": None if resting else (options[0] if options else None), "done": done, "resting": resting, "more": len(options),
         "chart": chart_data(s), "soon": soon, "recent": request.user.transactions.all()[:5], "examples": request.user.pack.examples,
-        "warnings": request.user.alerts.filter(read=False, tone="warn")[:1],
+        "warnings": request.user.alerts.filter(read=False, tone="warn")[:1], "b": balance.picture(s), "balance_form": BalanceForm(user=request.user),
     })
+
+
+@login_required
+def widget(request):
+    """Just your balance, in a small window of its own."""
+    s = snap(request)
+    return render(request, "widget.html", {"s": s, "f": s.forecast, "b": balance.picture(s), "now": timezone.localtime(timezone=ZoneInfo(request.user.timezone)), "examples": request.user.pack.examples})
+
+
+@login_required
+def live(request):
+    """The parts of a page that refresh by themselves."""
+    if request.GET.get("part") == "purse":
+        return render(request, "parts/purse.html")
+    s = snap(request)
+    return render(request, "parts/widget.html", {"s": s, "f": s.forecast, "b": balance.picture(s), "now": timezone.localtime(timezone=ZoneInfo(request.user.timezone))})
 
 
 @login_required
@@ -378,9 +395,11 @@ def health(request):
 def manifest(request):
     from django.templatetags.static import static
     return HttpResponse(json.dumps({
-        "name": "Kosha", "short_name": "Kosha", "description": "Know you'll be okay.", "start_url": "/", "display": "standalone",
+        "name": "Kosha", "short_name": "Kosha", "description": "Know you'll be okay.", "id": "/", "start_url": "/", "display": "standalone",
         "background_color": "#0b3b3d", "theme_color": "#0b3b3d",
         "icons": [{"src": static(f"img/icon-{n}.png"), "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any"} for n in (192, 512)],
+        "shortcuts": [{"name": "My balance", "url": "/widget/", "icons": [{"src": static("img/icon-192.png"), "sizes": "192x192"}]},
+                      {"name": "Ask Kosha", "url": "/ask/", "icons": [{"src": static("img/icon-192.png"), "sizes": "192x192"}]}],
     }), content_type="application/manifest+json")
 
 

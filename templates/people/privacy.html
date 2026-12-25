@@ -1,0 +1,14 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}Privacy{% endblock %}
+{% block main %}<article class="prose"><h1>Privacy, in plain words</h1>
+<p class="soft">{% if owner %}This Kosha is run by {{ owner }}.{% else %}This describes how the Kosha software treats your data. Whoever runs this copy is responsible for it.{% endif %}</p>
+<h2>What Kosha keeps</h2><ul><li>How you sign in: your email address or mobile number. Passwords, codes and PINs are kept only as scrambled fingerprints that can’t be turned back.</li><li>What you tell it about money: accounts and balances, payments, bills, debts, goals, and what you love.</li><li>Your questions to Ask Kosha, and which suggestions you took.</li></ul>
+<h2>What it never does</h2><ul><li>It never asks for your bank password, card number or bank OTP, and it can’t move money.</li><li>It doesn’t keep your statement files. They’re read once and thrown away; only the payments in them stay.</li><li>It has no adverts or trackers, and it doesn’t sell or share your data.</li></ul>
+<h2>Who else is involved</h2><ul>
+{% if google %}<li><b>Google</b> confirms who you are if you choose “Continue with Google”. It isn’t told anything about your money.</li>{% endif %}
+{% if supabase %}<li><b>Supabase</b> checks your email and password, and sends sign-in emails. It isn’t told anything about your money.</li>{% endif %}
+{% for name in senders %}<li><b>{{ name }}</b> delivers codes to your mobile number.</li>{% endfor %}
+{% if ai %}<li><b>Anthropic’s Claude</b> helps answer questions, only if you switch AI on. It’s then sent your question and the amounts needed to answer it.</li>{% endif %}
+<li><b>Your browser’s maker</b> (Google, Mozilla, Apple or Microsoft) passes on phone alerts, if you turn them on. They’re encrypted, so it can’t read them, and they never include amounts.</li></ul>
+<h2>Your choices</h2><ul><li>Download everything, any time, under You.</li><li>Delete your account under You. Everything in it goes straight away. Backups made by whoever runs this Kosha may last longer.</li></ul>
+<h2>Cookies</h2><p>Kosha uses only cookies it needs to work. One keeps you signed in and one protects its forms. Another remembers, for about a year, that you’ve signed in here before, so strangers can’t block your sign-in codes. If you turn on alerts, one more remembers that this is the device that gets them. None of them follow you to other websites.</p>
+{% if contact %}<h2>Questions</h2><p>Write to <a href="mailto:{{ contact }}">{{ contact }}</a>.</p>{% endif %}</article>{% endblock %}

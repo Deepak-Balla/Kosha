@@ -1,0 +1,28 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}{% if mode == "up" %}Create your account{% else %}Sign in{% endif %}{% endblock %}
+{% block nav %}{% endblock %}
+{% block main %}<div class="door">
+<section class="night door-side"><div><h1>{% if mode == "up" %}Two minutes to calm.{% else %}Welcome back.{% endif %}</h1><p class="soft">{% if mode == "up" %}Make an account, answer a few easy questions, and see if you’ll be okay until payday.{% else %}Let’s see how your money is doing.{% endif %}</p></div>{% house %}</section>
+<section class="door-main">
+  {% if channels %}<nav class="seg wide" aria-label="Sign in with"><a href="?{% if next %}next={{ next|urlencode }}{% endif %}"{% if way == "email" %} aria-current="page"{% endif %}>{% icon "send" %}Email</a><a href="{% url 'login' %}?way=phone{% if next %}&amp;next={{ next|urlencode }}{% endif %}"{% if way == "phone" %} aria-current="page"{% endif %}>{% icon "smartphone" %}Mobile number</a></nav>{% endif %}
+  {% if problem %}<p class="note warn" role="alert">{% icon "info" %}<span>{{ problem }}</span></p>{% endif %}
+  {% if way == "phone" %}
+  <form class="card" method="post" action="{% url 'phone_code' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="way" value="phone">
+    <h2>Use your mobile number</h2>
+    <div class="field"><label for="phone">Mobile number</label><input id="phone" type="tel" name="phone" value="{{ phone }}" autocomplete="tel" placeholder="98765 43210" maxlength="22" required autofocus><span class="hint">We’ll send a 6-digit code. A new number makes a new account.</span></div>
+    {% if test_mode %}<button class="btn wide" name="channel" value="test">Get my code</button><p class="note lamp">{% icon "info" %}<span>Test mode: nothing is sent, and your code shows on the next page. This only works on your own computer.</span></p>
+    {% else %}{% for c, name in channels %}<button class="btn wide {% if not forloop.first %}line{% endif %}" name="channel" value="{{ c }}">Send the code by {{ name }}</button>{% endfor %}{% endif %}
+  </form>
+  {% else %}
+  <form class="card" method="post" data-busy="One moment">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    <h2>{% if mode == "up" %}Create your account{% else %}Sign in{% endif %}</h2>
+    {% if google %}<a class="btn line wide" href="{% url 'google' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{% include "parts/google.html" %}Continue with Google</a><p class="or"><span>or with your email</span></p>{% endif %}
+    <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" autocomplete="email" value="{{ email }}" maxlength="254" required {% if not problem %}autofocus{% endif %}>{{ form.email.errors }}</div>
+    {% if mode == "up" and supabase %}<p class="small soft">We’ll email you a code, then you choose a password.</p>{% else %}<div class="field"><label for="password">{% if mode == "up" %}Choose a password{% else %}Password{% endif %}</label><div class="peek"><input id="password" type="password" name="password" autocomplete="{% if mode == 'up' %}new-password{% else %}current-password{% endif %}" maxlength="200" required><button type="button" data-peek="password" aria-pressed="false" hidden>Show</button></div>{% if mode == "up" %}<span class="hint">At least 8 characters.</span>{% endif %}{{ form.password.errors }}</div>{% endif %}
+    {% if mode == "up" %}{% include "parts/agree.html" %}{{ form.agree.errors }}<button class="btn wide">{% if supabase %}Email me a code{% else %}Create my account{% endif %}</button>
+    {% else %}<button class="btn wide">Sign in</button>
+    <div class="acts spread">{% if codes %}<a href="{% url 'email_code' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Email me a code instead</a>{% endif %}<a href="{% url 'password_reset' %}">Forgot your password?</a></div>{% endif %}
+  </form>
+  {% if mode == "up" %}<p>Already have an account? <a href="{% url 'login' %}">Sign in</a></p>{% else %}<p>New here? <a href="{% url 'signup' %}">Create an account</a></p>{% endif %}
+  {% endif %}
+  {% if supabase %}<form method="post" action="{% url 'from_link' %}" data-from-link hidden>{% csrf_token %}<input type="hidden" name="token"></form>{% endif %}
+</section></div>{% endblock %}

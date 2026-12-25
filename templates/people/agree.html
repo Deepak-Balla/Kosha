@@ -1,0 +1,4 @@
+{% extends "public.html" %}{% load kosha %}{% block title %}Almost there{% endblock %}
+{% block main %}<div class="narrow"><h1>Nice to meet you{% if who.name %}, {{ who.name }}{% endif %}</h1><p class="soft" style="margin:8px 0 24px">{% if who.email %}{{ who.email }}{% else %}{{ who.phone }}{% endif %} is new here, so we’ll make you an account.</p>
+<form class="card" method="post">{% csrf_token %}{% if problem %}<p class="note warn" role="alert">{% icon "info" %}<span>{{ problem }}</span></p>{% endif %}{% include "parts/agree.html" %}<button class="btn wide">Create my account</button></form>
+<p style="margin-top:18px"><a href="{% url 'login' %}">I already have an account</a></p></div>{% endblock %}

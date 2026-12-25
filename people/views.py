@@ -1,11 +1,13 @@
 import secrets
 
-from django.contrib.auth import login, logout
+from django.conf import settings
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from companion import devices, push
 from companion.forms import RhythmForm
 from companion.models import Taste
 from companion.web import back, oops, say, slow_down, snap
@@ -13,28 +15,16 @@ from engine.categories import CATEGORIES, DONT_MIND, LIFE, LOVES
 from engine.money import CURRENCIES
 from engine.packs import PACKS
 
+from . import security, supabase
 from .demo import build_ravi
-from .forms import HelloForm, SignupForm
+from .doors import _own_password, email_codes, enter, must_return
+from .forms import HelloForm
 from .models import User
 from .services import export, finish_hello
-
-BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
 def welcome(request):
     return render(request, "welcome.html")
-
-
-@slow_down("signup", 15, 3600)
-def signup(request):
-    if request.user.is_authenticated and not request.user.is_demo:
-        return redirect("home")
-    form = SignupForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = User.objects.create_user(form.cleaned_data["email"], form.cleaned_data["password"])
-        login(request, user, backend=BACKEND)
-        return redirect("hello")
-    return render(request, "people/signup.html", {"form": form})
 
 
 @require_POST
@@ -43,8 +33,7 @@ def try_demo(request):
     """Each visitor gets their own private Ravi, deleted a day later."""
     user = User.objects.create_user(f"ravi-{secrets.token_hex(6)}@demo.invalid", None, is_demo=True)
     build_ravi(user)
-    login(request, user, backend=BACKEND)
-    return redirect("home")
+    return enter(request, user)
 
 
 @login_required
@@ -71,8 +60,11 @@ def you(request):
         form.save(user)
         say(request, "Saved. Your forecast is up to date.")
         return redirect("you")
-    from django.conf import settings
-    return render(request, "people/you.html", {"form": form, "ai_possible": bool(settings.ANTHROPIC_API_KEY), "s": snap(request)})
+    ways = [n for n, on in (("your password", user.has_usable_password() or user.supabase_id), ("Google", user.google_id), ("your mobile number", user.phone), ("a code by email", user.email and email_codes())) if on]
+    return render(request, "people/you.html", {
+        "form": form, "ai_possible": bool(settings.ANTHROPIC_API_KEY), "s": snap(request), "ways": ways, "push_key": push.public_key() or "", "channels": [(c, security.CHANNELS[c]) for c in security.real_channels()],
+        "own_password": not supabase.enabled() or not user.supabase_id, "email_codes": email_codes(), "test_phone": bool(user.phone and not security.real_channels()),
+        "must_return": must_return(request), "ask_password": _own_password(user), "alerts_here": bool(devices.mine(request))})
 
 
 @login_required
@@ -127,10 +119,16 @@ def delete_me(request):
     if user.is_staff:
         oops(request, "Admin accounts are removed from the admin site.")
         return redirect("you")
-    if not user.is_demo and not user.check_password(request.POST.get("password", "")):
-        oops(request, "That password didn't match, so nothing was deleted.")
+    if user.has_usable_password():
+        if security.limited(f"delete:{user.pk}", 6, 900) or not user.check_password(request.POST.get("password", "")):
+            oops(request, "That password didn't match, so nothing was deleted.")
+            return redirect("you")
+    elif not user.is_demo and request.POST.get("sure", "").strip().upper() != "DELETE":
+        oops(request, "Type DELETE to confirm, so it can't happen by accident.")
         return redirect("you")
+    supabase_id = user.supabase_id
     logout(request)
     user.delete()
+    supabase.delete_person(supabase_id)     # so the email address is free for a new account
     say(request, "Your account and everything in it is gone. Take care.")
     return redirect("welcome")

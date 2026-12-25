@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from engine.categories import CATEGORIES, CHOICES
 
@@ -18,6 +19,7 @@ class Account(models.Model):
     kind = models.CharField(max_length=10, choices=KINDS, default="everyday")
     # balance = opening + every transaction. Correcting a balance only ever moves `opening`.
     opening = models.BigIntegerField(default=0)
+    checked_at = models.DateTimeField(null=True, blank=True, default=timezone.now)     # when someone last said the balance is right
 
     class Meta:
         ordering = ["id"]
@@ -45,6 +47,11 @@ class Account(models.Model):
         """The person (or their statement) says what is really there. That replaces anything older statements said."""
         self.uploads.update(shift=0)
         self.keep_balance(value)
+        self.still_right()
+
+    def still_right(self):
+        self.checked_at = timezone.now()
+        self.save(update_fields=["checked_at"])
 
 
 class Upload(models.Model):

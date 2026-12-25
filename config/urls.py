@@ -1,35 +1,52 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth
-from django.urls import path, reverse_lazy
+from django.shortcuts import redirect
+from django.urls import path
 
+from companion import devices as v
 from companion import views as c
-from companion.web import slow_down
 from ledger import views as l
+from people import doors as d
 from people import views as p
 
 
 def front_door(request):
-    return c.home(request) if request.user.is_authenticated and request.user.onboarded_at else p.welcome(request)
+    if not request.user.is_authenticated:
+        return p.welcome(request)
+    return c.home(request) if request.user.onboarded_at else redirect("hello")      # new here, or left halfway through the first questions
 
-
-login = slow_down("login", 12, 600)(auth.LoginView.as_view(template_name="people/login.html"))
-reset = slow_down("reset", 6, 3600)(auth.PasswordResetView.as_view(
-    template_name="people/reset.html", email_template_name="people/reset_email.txt", subject_template_name="people/reset_subject.txt"))
 
 urlpatterns = [
     path("", front_door, name="home"),
     path("welcome/", p.welcome, name="welcome"),
-    path("signup/", p.signup, name="signup"),
-    path("login/", login, name="login"),
+    path("privacy/", d.privacy, name="privacy"),
+    path("terms/", d.terms, name="terms"),
+
+    # ways in and out
+    path("signup/", d.sign_up, name="signup"),
+    path("login/", d.sign_in, name="login"),
+    path("login/phone/", d.phone_code, name="phone_code"),
+    path("login/email/", d.email_code, name="email_code"),
+    path("login/code/", d.check_code, name="check_code"),
+    path("login/agree/", d.agree, name="agree"),
+    path("login/link/", d.from_link, name="from_link"),
+    path("login/google/", d.google_start, name="google"),
+    path("login/google/back/", d.google_back, name="google_back"),
     path("logout/", auth.LogoutView.as_view(), name="logout"),
+    path("unlock/", d.unlock, name="unlock"),
+    path("lock/", d.lock_now, name="lock_now"),
+    path("api/awake/", d.awake, name="awake"),
     path("try/", p.try_demo, name="try_demo"),
-    path("password/forgot/", reset, name="password_reset"),
+    path("password/forgot/", d.forgot, name="password_reset"),
     path("password/sent/", auth.PasswordResetDoneView.as_view(template_name="people/reset_sent.html"), name="password_reset_done"),
-    path("password/new/<uidb64>/<token>/", auth.PasswordResetConfirmView.as_view(template_name="people/reset_new.html"), name="password_reset_confirm"),
+    path("password/new/<uidb64>/<token>/", d.NewPassword.as_view(), name="password_reset_confirm"),
     path("password/ready/", auth.PasswordResetCompleteView.as_view(template_name="people/reset_done.html"), name="password_reset_complete"),
-    path("password/change/", auth.PasswordChangeView.as_view(template_name="people/reset_new.html", success_url=reverse_lazy("you")), name="password_change"),
     path("hello/", p.hello, name="hello"),
 
+    path("widget/", c.widget, name="widget"),
+    path("api/live/", c.live, name="live"),
+    path("api/push/on/", v.subscribe, name="push_subscribe"),
+    path("api/push/off/", v.unsubscribe, name="push_unsubscribe"),
     path("move/", c.answer_move, name="answer_move"),
     path("quick/", l.quick_add, name="quick_add"),
     path("money/", l.activity, name="activity"),
@@ -42,6 +59,8 @@ urlpatterns = [
     path("money/regular/<int:pk>/", l.change_regular, name="change_regular"),
     path("money/accounts/", l.accounts, name="accounts"),
     path("money/accounts/<int:pk>/", l.change_account, name="change_account"),
+
+    path("money/accounts/<int:pk>/check/", l.check_balance, name="check_balance"),
 
     path("plan/", c.plan, name="plan"),
     path("plan/cushion/", c.cushion, name="cushion"),
@@ -59,6 +78,11 @@ urlpatterns = [
     path("story/", c.month_story, name="story"),
     path("notices/", c.notices, name="notices"),
     path("you/", p.you, name="you"),
+    path("you/password/", d.my_password, name="password_change"),
+    path("you/phone/", d.my_phone, name="my_phone"),
+    path("you/email/", d.my_email, name="my_email"),
+    path("you/lock/", d.set_lock, name="set_lock"),
+    path("you/sign-out-others/", d.sign_out_others, name="sign_out_others"),
     path("you/switch/", p.switches, name="switches"),
     path("you/taste/", p.taste, name="taste"),
     path("you/export/", p.download, name="download"),
@@ -68,5 +92,6 @@ urlpatterns = [
     path("manifest.webmanifest", c.manifest, name="manifest"),
     path("sw.js", c.service_worker, name="service_worker"),
     path("offline/", c.offline, name="offline"),
+    path("admin/login/", d.admin_door),
     path("admin/", admin.site.urls),
 ]

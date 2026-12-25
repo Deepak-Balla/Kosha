@@ -1,9 +1,11 @@
 .git
 .venv
 .env
+data
 *.sqlite3*
 staticfiles
 __pycache__
 **/__pycache__
 docs
 *.docx
+*.dump

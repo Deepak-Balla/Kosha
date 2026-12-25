@@ -67,7 +67,7 @@ def export(user):
         return [dict(zip(fields, r)) for r in qs.values_list(*fields)]
     everything = {
         "about": {"note": f"Amounts are whole numbers in the smallest unit of {user.currency} ({base} = 1).", "exported": timezone.now()},
-        "you": {f: getattr(user, f) for f in ("email", "name", "country", "currency", "timezone", "pay_rhythm", "payday_day", "payday_anchor", "pay_amount", "weekly_spend", "loves", "joined_at")},
+        "you": {f: getattr(user, f) for f in ("email", "phone", "name", "country", "currency", "timezone", "pay_rhythm", "payday_day", "payday_anchor", "pay_amount", "weekly_spend", "loves", "joined_at")},
         "accounts": [{"name": a.name, "kind": a.kind, "balance": a.balance} for a in user.accounts.all()],
         "transactions": rows(user.transactions, "date", "description", "merchant", "category", "amount", "source", "account__name"),
         "regular_payments": rows(user.recurring, "name", "kind", "category", "cadence", "amount", "next_date", "cancelled_on"),

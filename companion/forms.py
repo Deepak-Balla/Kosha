@@ -88,6 +88,10 @@ class AccountForm(KForm):
     balance = MoneyField(label="Balance right now", allow_zero=True, allow_negative=True)
 
 
+class BalanceForm(KForm):
+    balance = MoneyField(label="What your bank app says", allow_zero=True, allow_negative=True)
+
+
 class RegularForm(KForm):
     name = forms.CharField(label="Name", max_length=80)
     way = forms.ChoiceField(label="Direction", choices=[("out", "Money out"), ("in", "Money in")])

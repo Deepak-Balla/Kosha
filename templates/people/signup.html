@@ -1,4 +1,0 @@
-{% extends "public.html" %}{% load kosha %}{% block title %}Start{% endblock %}
-{% block main %}<div class="narrow"><h1>Let's begin</h1><p class="soft" style="margin:8px 0 24px">An email and a password, then a 2-minute chat.</p>
-<form class="card" method="post">{% csrf_token %}{% include "parts/field.html" with field=form.email %}{% include "parts/field.html" with field=form.password %}<button class="btn wide">Create my account</button></form>
-<p style="margin-top:18px">Already have one? <a href="{% url 'login' %}">Sign in</a></p></div>{% endblock %}
