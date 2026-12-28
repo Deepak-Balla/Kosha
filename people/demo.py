@@ -1,6 +1,7 @@
 """Ravi from the product plan: 28, Pune, ₹45,000 a month, loves cricket and street food, runs short most months.
 
-Dates are worked out from today, so the demo always tells the same story whenever it is opened.
+Dates are worked out from today, so the demo always tells the same story whenever it is opened: he has money now,
+and runs out a few days before payday.
 """
 import random
 from datetime import timedelta
@@ -23,11 +24,13 @@ SHORT_BY = 3000_00
 def build_ravi(user):
     rng = random.Random(28)
     user.name, user.country, user.currency, user.timezone = "Ravi", "IN", "INR", "Asia/Kolkata"
-    user.pay_rhythm, user.payday_day, user.pay_amount = "monthly", 1, 45_000_00
+    # Paid on the 1st. In the last days of a month that's too soon for his money to run out on the way, so then it's the 7th.
+    today = user.today()
+    payday = 1 if (dates.add_months(today, 1, 1) - today).days >= 8 else 7
+    user.pay_rhythm, user.payday_day, user.pay_amount = "monthly", payday, 45_000_00
     user.weekly_spend, user.loves = 4_500_00, ["sport", "food"]
     user.onboarded_at = timezone.now() - timedelta(days=200)
     user.save()
-    today = user.today()
     bank = Account.objects.create(user=user, name="HDFC salary account", kind="everyday")
     Account.objects.create(user=user, name="SBI savings", kind="savings", opening=38_000_00)
     save_tastes(user, user.loves, ["subscriptions"])
@@ -42,7 +45,7 @@ def build_ravi(user):
     for i in range(7):
         first = dates.add_months(start, i)
         on = lambda d: dates.clamp_day(first.year, first.month, d)
-        add(on(1), 45_000, "NEFT CR SALARY BLUEPEAK SOFTWARE PVT LTD")
+        add(on(payday), 45_000, "NEFT CR SALARY BLUEPEAK SOFTWARE PVT LTD")
         add(on(3), -12_000, "UPI/DR/RENT SHINDE HOUSE/OKAXIS")
         add(on(5), -4_000, "UPI/DR/AAI NAGPUR FAMILY/SBIN")
         add(on(6), -2_150, "ACH D- BAJAJ FINANCE PHONE EMI")

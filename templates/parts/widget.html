@@ -1,7 +1,9 @@
-{% load kosha %}<p class="soft">In your everyday accounts</p>
-<p class="figure">{% amt b.everyday 1 %}</p>
+{% load kosha %}<p class="soft">Free in your everyday accounts</p>
+<p class="figure">{% amt b.free 1 %}</p>
 {% if b.has_savings %}<p class="soft">{% amt b.savings 1 %} in savings</p>{% endif %}
 <dl>{% if s.has_data %}<div><dt>Safe to spend today</dt><dd class="lamp">{% if f.safe_today > 0 %}{% amt f.safe_today %}{% else %}{% amt 0 %}{% endif %}</dd></div>{% endif %}
+{% if b.cushion %}<div><dt>Cushion</dt><dd>{% amt b.cushion 1 %}</dd></div>{% endif %}
+{% if b.goals %}<div><dt>Goal jars</dt><dd>{% amt b.goals 1 %}</dd></div>{% endif %}
 {% if b.next %}<div><dt>{{ b.next.name }}, {{ b.next_when }}</dt><dd>{% amt b.next.amount|absolute %}</dd></div>{% endif %}</dl>
 {% if f.status == "short" %}<p class="warnline">{% icon "triangle-alert" %}<span>{{ s.headline|amts }}</span></p>{% endif %}
 <p class="stamp">Updated {{ now|date:"g:i A" }}{% if b.oldest.old %}. Balance last checked {{ b.oldest.checked }}{% endif %}</p>

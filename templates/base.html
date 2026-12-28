@@ -12,6 +12,7 @@
   <link rel="preload" href="{% static 'fonts/anek-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
   <script src="{% static 'js/early.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/kosha.css' %}">
+  <noscript><style>dialog.pop { display: block; position: static; margin: 20px 0; } [data-pop], [data-close] { display: none !important; }</style></noscript>
   <script src="{% static 'js/kosha.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
@@ -31,6 +32,11 @@
 <main id="main" class="wrap">{% block main %}{% endblock %}</main>
 <footer class="foot"><div class="wrap">{% block foot %}Kosha explains and suggests. It never moves your money, and it isn't a bank or a financial adviser. <a href="{% url 'privacy' %}">Privacy</a> · <a href="{% url 'terms' %}">Terms</a>{% endblock %}</div></footer>
 {% block tabs %}<nav class="tabs" aria-label="Main">{% include "parts/nav.html" %}</nav>{% endblock %}
-<div class="toasts" role="status" aria-live="polite">{% for m in messages %}<div class="toast" data-toast>{% if m.tags == "error" %}{% icon "info" %}{% else %}{% icon "circle-check" %}{% endif %}<span>{{ m|amts }}</span><button type="button" aria-label="Close">{% icon "x" %}</button></div>{% endfor %}</div>
+{% if purse.accounts %}<dialog class="pop night-pop" id="my-balance" aria-labelledby="my-balance-title"><div class="widget">{% include "parts/pop_head.html" with id="my-balance" ico="wallet" title="My balance" %}
+  <section data-fill-from="{% url 'live' %}" aria-live="polite"></section>
+  <form class="quick" method="post" action="{% url 'quick_add' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><label class="sr" for="wq">Spent something?</label><input id="wq" name="text" maxlength="700" placeholder="Spent? {{ user.pack.examples.0 }}" autocomplete="off" required><button class="btn lamp">Add</button></form></div></dialog>{% endif %}
+<template id="cross">{% icon "x" %}</template>
+<div class="toasts" role="status" aria-live="polite">{% for m in messages %}{% if "pop" in m.tags %}{% with n=m|news %}<dialog class="pop news" data-news tabindex="-1" aria-labelledby="news{{ forloop.counter }}"><svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33.5l8.5 8.5L45 24.5"/></svg>
+  <h2 id="news{{ forloop.counter }}">{{ n.text|amts }}</h2>{% if n.changes %}<dl class="flow">{% for c in n.changes %}<div><dt>{{ c.0 }}</dt><dd><span class="amt">{{ c.1 }}</span>{% icon "arrow-right" %}<b class="amt">{{ c.2 }}</b></dd></div>{% endfor %}</dl>{% endif %}<button class="btn wide" type="button" data-close>Done</button></dialog>{% endwith %}{% else %}<div class="toast{% if m.tags == 'error' %} bad{% endif %}" data-toast>{% if m.tags == "error" %}{% icon "info" %}{% else %}{% icon "circle-check" %}{% endif %}<span>{{ m|amts }}</span><button type="button" aria-label="Close">{% icon "x" %}</button></div>{% endif %}{% endfor %}</div>
 </body>
 </html>

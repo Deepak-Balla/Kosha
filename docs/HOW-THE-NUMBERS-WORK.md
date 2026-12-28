@@ -30,6 +30,32 @@ safe today         safe per day − spent today
   bank is a chance to climb a floor, not a reason to spend.
 - **Late pay.** If payday has passed and no pay has shown up, Kosha assumes it's on its way and asks about it.
 
+### Money set aside
+
+Money in the cushion or a goal jar stays in the bank, but Kosha takes it off the everyday account it came from:
+
+```
+bank shows   the opening figure plus every payment. This is what the bank's own app says
+set aside    the part of it that the cushion and goal jars have claimed
+free to use  bank shows − set aside
+```
+
+With ₹30,000 in ICICI and ₹20,000 of it set aside, ICICI shows ₹10,000 and the cushion is listed next to it with ₹20,000.
+
+- **Free to use is the balance people see** for everyday accounts, on every page, in the widget and in Ask Kosha.
+- **The cushion is listed like an account of its own**, for as long as there is money in it.
+- **Savings are left alone.** A savings account always shows its full balance, and the cushion never comes out of one. A
+  goal jar can be kept in savings, but that doesn't lower the balance shown. If an older cushion sits in savings, the
+  Cushion page offers to take it from everyday money instead.
+- **Checking a balance always uses what the bank shows**, because the bank doesn't know about the cushion.
+- Money is only set aside from an account that has it free. If a move needs more than one account, the main one goes first.
+- What if you lost your job still counts everything, cushion included. That's what a cushion is for.
+
+### Big days that went by
+
+A planned big day whose date has passed stays on the Big days page until the person says it's paid or didn't happen.
+Until then its jar keeps its money, and the forecast leaves the cost out, because it may already have been paid.
+
 ### Usual pace
 
 Everyday spending (no bills, loans, transfers or savings) over the last 60 days, divided by the days. Each day is

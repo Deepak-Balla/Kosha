@@ -10,6 +10,8 @@ from engine import dates, debts, money, whatif
 from engine.categories import CATEGORIES, SPEND
 from engine.recurring import CADENCE_WORDS
 
+from . import balance
+
 
 def safe_to_spend(s):
     f, m = s.forecast, s.money
@@ -102,8 +104,12 @@ def income(s, period="this_month"):
 
 
 def balances(s):
-    return {"everyday": s.money(s.everyday), "savings": s.money(s.savings), "total": s.money(s.everyday + s.savings), "owed": s.money(sum(d.balance for d in s.debts)),
-            "accounts": [{"name": a.name, "holds": s.money(a.balance)} for a in s.accounts]}
+    """Free to use, set aside, savings, and what the bank shows, which is all of them together."""
+    m, t = s.money, balance.totals(s.accounts)
+    off = t["off_cushion"] + t["off_goals"]
+    return {"free_in_everyday_accounts": m(t["free"]), "savings": m(t["savings"]), "set_aside_from_everyday_accounts": m(off) if off else None, "cushion": m(t["cushion"]),
+            "bank_shows_in_all": m(t["bank"]), "owed": m(sum(d.balance for d in s.debts)),
+            "accounts": [{"name": a.name, "balance_in_kosha": m(a.net), "set_aside": m(a.aside), "bank_shows": m(a.balance)} for a in s.accounts]}
 
 
 def left_each_month(s):

@@ -3,6 +3,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const remember = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* private mode */ } };
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const make = (tag, cls, ...inside) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...inside); return el; };
+const cash = (n, symbol) => (n < 0 ? "−" : "") + symbol + Math.abs(n).toLocaleString(symbol === "₹" ? "en-IN" : "en-US", { maximumFractionDigits: 2 });
 
 /* ---------- hide amounts, theme ---------- */
 const hideButton = $("[data-hide-amounts]");
@@ -33,7 +35,189 @@ $$("[data-toast]").forEach((t) => {
   $("button", t).addEventListener("click", () => t.remove());
   setTimeout(() => t.remove(), 9000);
 });
-$$("form[data-sure]").forEach((f) => f.addEventListener("submit", (e) => { if (!confirm(f.dataset.sure)) e.preventDefault(); }));
+
+/* ---------- pop-ups: whatever you're doing comes to the front, and the page waits behind it ---------- */
+const popOpen = () => $("dialog.pop[open]");
+function openPop(d) {
+  if (d.open) return;
+  if (!popOpen()) document.documentElement.style.setProperty("--bar", innerWidth - document.documentElement.clientWidth + "px");
+  d.showModal();
+  d.dispatchEvent(new Event("pop"));
+}
+function closePop(d) { if (d.open) d.close(); }
+const typedIn = (d) => $$("input:not([type=hidden],[type=checkbox],[type=radio]), textarea", d).some((i) => i.value !== i.defaultValue);
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-pop]"), d = opener && document.getElementById(opener.dataset.pop);
+  if (d) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (sheet?.contains(opener)) closePop(sheet);
+    for (const k in opener.dataset) if (k.startsWith("set")) { const box = $(`[name="${k.slice(3).toLowerCase()}"]`, d); if (box) box.value = opener.dataset[k]; }
+    return openPop(d);
+  }
+  const close = e.target.closest("[data-close]");
+  if (close) closePop(close.closest("dialog"));
+});
+let pressedOutside = false;                      // selecting text and letting go outside shouldn't close it
+const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+document.addEventListener("pointerdown", (e) => { pressedOutside = e.target.matches?.("dialog.pop") && outside(e.target, e); });
+document.addEventListener("click", (e) => {
+  if (!pressedOutside || !e.target.matches?.("dialog.pop") || !outside(e.target, e)) return;
+  if (!typedIn(e.target)) return closePop(e.target);
+  e.target.classList.remove("nudge"); void e.target.offsetWidth; e.target.classList.add("nudge");       // don't throw away what someone typed
+});
+
+/* a row in a list opens as a pop-up too. Its panel moves in, and goes home afterwards */
+const cross = () => { const b = make("button", "round"); b.type = "button"; b.dataset.close = ""; b.title = "Close"; b.append($("#cross")?.content.cloneNode(true) || "✕", make("span", "sr", "Close")); return b; };
+let sheet = null, sendHome = () => {};
+function openRow(row) {
+  const panel = $(".panel", row), summary = $("summary", row);
+  if (!panel) return;
+  if (!sheet) {
+    sheet = make("dialog", "pop"); sheet.id = "sheet"; document.body.append(sheet);
+    sheet.addEventListener("close", () => { const home = sendHome; setTimeout(() => { if (home === sendHome) home(); }, 260); });     // after it has faded out
+  }
+  sendHome();
+  const place = document.createComment("panel");
+  panel.before(place);
+  const head = make("header", "pop-head row-head", ...[...summary.childNodes].map((n) => n.cloneNode(true)), cross());
+  sheet.setAttribute("aria-label", $(".main b, b", summary)?.textContent || "Details");
+  sheet.replaceChildren(head, panel);
+  sendHome = () => { if (place.isConnected) place.replaceWith(panel); sendHome = () => {}; };
+  openPop(sheet);
+}
+$$("details.row-edit > summary").forEach((s) => {
+  s.setAttribute("aria-haspopup", "dialog");
+});
+document.addEventListener("click", (e) => {
+  const summary = e.target.closest("details.row-edit > summary");
+  if (summary) { e.preventDefault(); openRow(summary.parentElement); }
+});
+
+/* "are you sure?" On a form, or on one of its buttons */
+function sure(question, yes) {
+  return new Promise((answer) => {
+    const d = make("dialog", "pop small-pop"), go = make("button", "btn bad", yes || "Yes"), stay = make("button", "btn line", "Keep it");
+    const words = make("h2", "", question); words.id = "sure-words";
+    go.type = stay.type = "button"; stay.autofocus = true;
+    d.setAttribute("aria-labelledby", words.id);
+    d.append(words, make("div", "acts", go, stay));
+    document.body.append(d);
+    let said = false;
+    go.addEventListener("click", () => { said = true; d.close(); });
+    stay.addEventListener("click", () => d.close());
+    d.addEventListener("close", () => { answer(said); setTimeout(() => d.remove(), 260); });
+    openPop(d);
+  });
+}
+$$("form[method=post]").forEach((f) => f.addEventListener("submit", async (e) => {
+  const button = e.submitter, question = button?.dataset.sure || f.dataset.sure;
+  if (!question || f.dataset.yes) return;
+  e.preventDefault();
+  if (await sure(question, button?.textContent.trim())) { f.dataset.yes = "1"; f.requestSubmit(button); }
+}));
+
+/* setting money aside, taking it out, paying a debt: see what it will do before you do it */
+const typedAmount = (text) => {
+  const m = text.trim().match(/^[^\d.,-]*(\d[\d,]*(?:\.\d{1,2})?)$/);
+  return m ? Number(m[1].replaceAll(",", "")) : null;           // "1.5 lakh" is fine too, the server reads it. We just can't preview it
+};
+const roundish = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1) * 5; return n < 10 ? Math.floor(n) : Math.max(1, Math.floor(n / p) * p || Math.floor(n)); };
+$$("form[data-aside]").forEach((f) => {
+  const { symbol, usual } = f.dataset, saved = Number(f.dataset.saved), taking = f.dataset.aside === "take";
+  const input = $("[name=amount]", f), from = $("[name=source]", f), chips = $("[data-chips]", f), flow = $("[data-flow]", f), over = $("[data-over]", f), button = $("[data-say]", f);
+  const account = () => from.selectedOptions[0].dataset;
+  const room = () => (taking ? saved : Number(account().free));
+  const put = (part, was, now) => {
+    $(`[data-${part}-was]`, flow).textContent = cash(was, symbol);
+    const el = $(`[data-${part}-now]`, flow); el.textContent = cash(now, symbol); el.classList.toggle("bad", now < 0);
+  };
+  const show = () => {
+    const n = typedAmount(input.value);
+    flow.hidden = !n;
+    if (over) over.hidden = !n || n <= room();
+    if (button) button.replaceChildren(button.dataset.say, ...(n ? [" ", make("span", "amt", cash(taking ? Math.min(n, saved) : n, symbol))] : []));
+    $$("button", chips).forEach((c) => c.setAttribute("aria-pressed", Number(c.value) === n));
+    if (!n) return;
+    put("jar", saved, taking ? Math.max(0, saved - n) : saved + n);
+    if (!taking) {
+      $("[data-from]", flow).textContent = account().name; put("from", room(), room() - n);
+      $("[data-from]", flow).parentElement.hidden = "savings" in account();      // savings always show the full balance, so nothing changes there
+    }
+  };
+  const offer = () => {
+    const picks = [...new Set([...(usual > 0 ? [Math.min(Number(usual), saved)] : [0.1, 0.25, 0.5].map((x) => roundish(room() * x))), ...(taking ? [saved] : [])])].filter((n) => n > 0 && n <= room());
+    chips.hidden = !picks.length;
+    chips.replaceChildren(...picks.map((n) => {
+      const b = make("button", "eg", ...(taking && n === saved ? ["All of it"] : [make("span", "amt", cash(n, symbol))]));
+      b.type = "button"; b.value = n;
+      b.addEventListener("click", () => { input.value = n; show(); input.focus(); });
+      return b;
+    }));
+  };
+  input.addEventListener("input", show);
+  from?.addEventListener("change", () => { offer(); show(); });
+  f.closest("dialog").addEventListener("pop", show);
+  offer();
+});
+
+/* the balance widget: the latest figures, fetched each time it opens */
+const mini = $("[data-fill-from]");
+mini?.closest("dialog").addEventListener("pop", async () => {
+  try {
+    const r = await fetch(mini.dataset.fillFrom);
+    if (r.status === 423 || r.redirected) return location.reload();              // locked or signed out: the page knows what to show
+    if (!r.ok) throw new Error();
+    mini.innerHTML = await r.text();                                             // our own page, already escaped by the server
+  } catch { mini.replaceChildren(make("p", "soft", "Can't reach Kosha right now. Please try again.")); }
+});
+
+/* news about money: a tick, what changed, and it leaves by itself unless you're reading it */
+const queue = $$("[data-news]");
+const nextNews = () => {
+  const d = queue.shift();
+  if (!d) return;
+  openPop(d); d.focus();
+  const timer = setTimeout(() => closePop(d), 6000);
+  const stay = () => clearTimeout(timer);
+  ["pointermove", "pointerdown", "keydown"].forEach((k) => d.addEventListener(k, (e) => { if (k !== "pointermove" || !outside(d, e)) stay(); }, { once: k !== "pointermove" }));
+  d.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); closePop(d); } });
+  d.addEventListener("close", () => { clearTimeout(timer); nextNews(); }, { once: true });
+};
+nextNews();
+
+/* the server said no: bring the pop-up back with what was typed, and the reason */
+$$("form[method=post]").forEach((f) => f.addEventListener("submit", (e) => {
+  const d = f.closest("dialog.pop");
+  if (e.defaultPrevented || !d) return;
+  const secret = new Set($$("[type=password], [name=csrfmiddlewaretoken]", f).map((i) => i.name));
+  try { sessionStorage.setItem("tried", JSON.stringify({ at: location.pathname, pop: d.id, to: f.getAttribute("action"), typed: [...new FormData(f)].filter(([k, v]) => typeof v === "string" && !secret.has(k)) })); } catch { /* private mode */ }
+}));
+(() => {
+  let tried = null;
+  try { tried = JSON.parse(sessionStorage.getItem("tried")); sessionStorage.removeItem("tried"); } catch { /* private mode */ }
+  const toast = $(".toast.bad");
+  if (!tried || !toast || tried.at !== location.pathname) return;
+  const same = (f) => f.getAttribute("action") === tried.to && tried.typed.every(([k]) => f.elements[k]);
+  let d = tried.pop !== "sheet" && document.getElementById(tried.pop), form = d && $$("form", d).find(same);
+  if (!form) {
+    form = $$("details.row-edit form").find(same);
+    if (!form) return;
+    openRow(form.closest("details")); d = sheet;
+  }
+  const typed = new Map(tried.typed);
+  for (const el of form.elements) {
+    if (!el.name || el.type === "hidden" || el.type === "submit") continue;
+    if (el.type === "checkbox" || el.type === "radio") el.checked = typed.get(el.name) === el.value;
+    else if (typed.has(el.name)) el.value = typed.get(el.name);
+  }
+  const why = make("p", "note warn", $("span", toast).cloneNode(true));
+  why.setAttribute("role", "alert");
+  form.before(why); toast.remove();
+  form.addEventListener("input", () => why.remove(), { once: true });
+  d.addEventListener("close", () => why.remove(), { once: true });
+  openPop(d); d.dispatchEvent(new Event("pop"));
+})();
 $$("[data-fill]").forEach((b) => b.addEventListener("click", () => { const box = document.getElementById(b.dataset.fill); box.value = b.dataset.text; box.focus(); }));
 $$("form[data-auto] select").forEach((s) => s.addEventListener("change", () => s.form.submit()));
 $$("form[method=post]").forEach((f) => f.addEventListener("submit", (e) => {
@@ -42,7 +226,7 @@ $$("form[method=post]").forEach((f) => f.addEventListener("submit", (e) => {
   f.dataset.sent = "1";
   if (f.dataset.busy && e.submitter) e.submitter.textContent = f.dataset.busy + "…";
 }));
-addEventListener("pageshow", (e) => { if (e.persisted) $$("form[data-sent]").forEach((f) => delete f.dataset.sent); });
+addEventListener("pageshow", (e) => { if (e.persisted) $$("form[data-sent]").forEach((f) => { delete f.dataset.sent; delete f.dataset.yes; }); });
 
 /* show a field only when another has a certain value: data-if="country=XX,YY" */
 function follow(root = document) {
@@ -60,19 +244,22 @@ function follow(root = document) {
 }
 follow();
 
-/* open the row an address points to */
-if (location.hash.length > 1) {
-  const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  if (target?.tagName === "DETAILS") target.open = true;
+/* open the row or pop-up an address points to, or the one with a mistake in it */
+const pointed = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+if (!popOpen()) {
+  const waiting = $("dialog[data-open]");
+  if (waiting) openPop(waiting);
+  else if (pointed?.matches("dialog.pop")) openPop(pointed);
+  else if (pointed?.matches("details.row-edit")) openRow(pointed);
 }
+if (pointed?.matches("details:not(.row-edit)")) pointed.open = true;
 
 /* ---------- debt slider ---------- */
 const live = $("form[data-live]");
 if (live) {
   const range = $("input[type=range]", live), out = $("[data-extra]", live);
   const symbol = out.dataset.symbol;
-  const indian = symbol === "₹";
-  range.addEventListener("input", () => { out.textContent = symbol + Number(range.value).toLocaleString(indian ? "en-IN" : "en-US"); });
+  range.addEventListener("input", () => { out.textContent = cash(Number(range.value), symbol); });
   range.addEventListener("change", () => { sessionStorage.setItem("scroll", scrollY); live.submit(); });
 }
 const saved = sessionStorage.getItem("scroll");
@@ -209,17 +396,13 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 
 /* ---------- your balance: the small window, and pages that keep up with it ---------- */
 const koshaNews = "BroadcastChannel" in window ? new BroadcastChannel("kosha") : null;
-document.addEventListener("click", (e) => {
-  const link = e.target.closest("[data-popout]");
-  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia("(max-width: 860px)").matches) return;      // on a phone it's an ordinary page
-  if (window.open(link.href, "kosha-widget", "popup,width=360,height=500")) { e.preventDefault(); $("#purse")?.hidePopover?.(); }
-});
 const purse = $("[data-purse]");
 if (purse && koshaNews) koshaNews.addEventListener("message", async (e) => {
   if (e.data === "locked") return;
   const typing = $$("input:not([type=hidden],[type=checkbox],[type=radio]), textarea").some((i) => i.value && i.value !== i.defaultValue);
-  if ($("[data-home]") && !typing) return location.reload();
-  if ($("[data-home]")) {                       // someone is typing: refresh only the parts they're not typing in
+  const busy = popOpen();
+  if ($("[data-home]") && !typing && !busy) return location.reload();
+  if ($("[data-home]") && !busy) {              // someone is typing: refresh only the parts they're not typing in
     const page = await fetch(location.href, { headers: { "X-By-Itself": "1" } }).then((r) => (r.ok && !r.redirected ? r.text() : "")).catch(() => "");
     const fresh = new DOMParser().parseFromString(page, "text/html");
     for (const part of ["[data-home]", "#balance"]) {

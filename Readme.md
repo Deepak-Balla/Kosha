@@ -62,12 +62,14 @@ Under **You**, people can add a mobile number or email, set an app lock PIN, and
 
 ## Your balance, always in sight
 
-- The **wallet button** at the top of every page shows what's in your everyday accounts.
+- The **wallet button** at the top of every page shows what's free to use in your everyday accounts.
+- Money in your **cushion** stays in your bank, but Kosha takes it off that account and lists the cushion next to it, as
+  if it were an account of its own. Savings accounts are left alone.
 - The **Your balance** card on the home screen shows the last month and each account. Tap an account to check it against
   your bank app and fix it if it's off.
-- **Open as a widget** gives you a small window with your balance, what's safe to spend today and a box to add spending.
-  In Chrome and Edge, its pin button keeps it on top of other windows.
-- Installed as an app, press and hold (or right-click) the Kosha icon for **My balance**.
+- **Open the widget** shows your balance, what's safe to spend today and a box to add spending, on top of the page you're on.
+- Installed as an app, press and hold (or right-click) the Kosha icon for **My balance**. In Chrome and Edge, its pin
+  button keeps it on top of other windows.
 
 ## Optional: AI answers
 

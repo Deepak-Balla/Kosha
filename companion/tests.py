@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from engine import dates
 from ledger.services import record, refresh_recurring
 from ledger.tests import person
 from people.demo import build_ravi
@@ -59,8 +60,10 @@ class Moves(WithRavi):
 
     def test_answers_rest_for_a_while(self):
         self.client.post(reverse("answer_move"), {"key": "bridge", "reply": "later"})
-        self.assertNotIn("bridge", [m.key for m in moves.candidates(self.s)])
-        self.assertIn("bridge", [m.key for m in moves.candidates(Snapshot(self.ravi, self.s.today + timedelta(days=3)))] or ["bridge"])
+        # The answer gets older, not the forecast: a few days without spending can close the gap by itself.
+        for days, back in ((0, False), (2, False), (3, True)):
+            self.ravi.moves.update(day=self.s.today - timedelta(days=days))
+            self.assertEqual("bridge" in [m.key for m in moves.candidates(self.s)], back, days)
 
     def test_made_up_moves_do_nothing(self):
         for data in ({"key": "nope", "reply": "accepted"}, {"key": "bridge", "reply": "hack"}, {}):
@@ -92,11 +95,20 @@ class Plans(WithRavi):
         return self.client.post(reverse(name, args=args), data, follow=True)
 
     def test_cushion_in_and_out(self):
-        self.post("cushion", {"do": "add", "amount": "5000", "source": "savings"})
-        self.assertEqual((self.s.cushion_saved, self.s.idle), (5000_00, 33_000_00))
-        self.assertContains(self.post("cushion", {"do": "add", "amount": "999999", "source": "savings"}), "only have")
+        self.s.main_account.set_balance(20_000_00)
+        self.post("cushion", {"do": "add", "amount": "5000", "source": self.s.main_account.id})
+        self.assertEqual((self.s.cushion_saved, self.s.free, self.s.idle), (5000_00, 15_000_00, 38_000_00))
+        self.assertContains(self.post("cushion", {"do": "add", "amount": "999999", "source": self.s.main_account.id}), "only have")
         self.post("cushion", {"do": "take", "amount": "2000"})
         self.assertEqual(self.s.cushion_saved, 3000_00)
+
+    def test_home_never_suggests_a_cushion_out_of_savings(self):
+        self.s.main_account.set_balance(60_000_00)
+        self.assertEqual(self.s.floor.n, 2)
+        self.assertFalse([m for m in moves.candidates(self.s) if "savings" in m.title.lower()])
+        key = next(m.key for m in moves.candidates(self.s) if m.kind == "good_day")
+        self.client.post(reverse("answer_move"), {"key": key, "reply": "accepted"})
+        self.assertEqual((self.s.idle, [a.spendable for a in self.s.accounts if a.in_cushion]), (38_000_00, [True]))
 
     def test_jar_money_is_not_spendable(self):
         self.s.main_account.set_balance(20_000_00)
@@ -125,7 +137,7 @@ class Plans(WithRavi):
         self.assertContains(self.post("change_debt", {"do": "pay", "amount": "9999"}, d.id), "Completely gone")
 
     def test_linked_debt_is_not_counted_twice(self):
-        end = self.s.today + timedelta(days=31)
+        end = dates.add_months(self.s.today, 1) + timedelta(days=1)          # always holds exactly one 10th that isn't paid yet
         self.assertEqual(len([d for d in self.s.dues_until(end) if d.amount == -920_00]), 1)
 
     def test_big_day_with_a_jar(self):
@@ -136,6 +148,30 @@ class Plans(WithRavi):
         self.assertEqual(sum(d.amount for d in self.s.dues_until(day + timedelta(days=1)) if d.kind == "plan"), -4000_00)
         self.post("change_plan", {"do": "paid"}, p.id)
         self.assertEqual(self.s.plans, [])
+
+    def test_a_big_day_that_went_by_waits_for_an_answer(self):
+        day = self.s.today - timedelta(days=3)
+        jar = Jar.objects.create(user=self.ravi, name="Holi", target=4000_00)
+        p = self.ravi.plans.create(name="Holi", day=day, amount=4000_00, jar=jar)
+        moves.add_to_jar(jar, self.s.savings_account, 1500_00, day)
+        self.assertEqual((self.s.plans, self.s.overdue), ([], [p]))
+        self.assertFalse([d for d in self.s.dues_until(self.s.until) if d.kind == "plan"])      # may be paid already, so it isn't counted
+        page = self.client.get(reverse("calendar"))
+        self.assertContains(page, "Holi: did you pay for it?")
+        self.assertContains(page, "₹1,500")
+        self.assertContains(self.client.get(reverse("plan")), "1 to answer")
+        self.assertContains(self.post("change_plan", {"do": "paid"}, p.id), "paid for")
+        self.assertEqual((self.s.overdue, self.s.idle), ([], 38_000_00))                          # its jar let go of the money
+        self.assertNotContains(self.client.get(reverse("calendar")), "did you pay")
+
+    def test_a_big_day_that_never_happened(self):
+        p = self.ravi.plans.create(name="Trip", day=self.s.today - timedelta(days=1), amount=1000_00, jar=Jar.objects.create(user=self.ravi, name="Trip", target=1))
+        self.post("change_plan", {"do": "delete"}, p.id)
+        self.assertFalse(self.ravi.plans.exists() or self.ravi.jars.filter(name="Trip").exists())
+
+    def test_todays_big_day_is_not_overdue(self):
+        p = self.ravi.plans.create(name="Today", day=self.s.today, amount=1000_00)
+        self.assertEqual((self.s.plans, self.s.overdue), ([p], []))
 
     def test_other_people(self):
         other = person("o@example.com")

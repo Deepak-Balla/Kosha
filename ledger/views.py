@@ -8,8 +8,9 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
+from companion import moves
 from companion.forms import AccountForm, BalanceForm, PaymentForm, RegularForm
-from companion.web import back, oops, say, slow_down, snap
+from companion.web import back, figures, oops, pop, say, slow_down, snap
 from engine import dates, textin
 from engine.categories import CATEGORIES, CHOICES
 from engine.recurring import CADENCE_WORDS, kind_of
@@ -68,13 +69,14 @@ def quick_add(request):
             return JsonResponse({"error": problem}, status=400)
         oops(request, problem)
     else:
+        was = None if small else figures(request.user)
         t = services.record(request.user, s.main_account, parsed.day, parsed.amount, parsed.description, parsed.source)
         services.refresh_recurring(request.user)
         verb = "in from" if t.amount > 0 else "for"
         done = f"{s.money(abs(t.amount), True)} {verb} {t.merchant}, {dates.day_name(t.date, s.today)}. Filed under {t.cat.label}."
         if small:
             return JsonResponse({"ok": True, "text": done})
-        say(request, done)
+        pop(request, done, was)
     return back(request)
 
 
@@ -83,10 +85,10 @@ def quick_add(request):
 def add_payment(request):
     form = PaymentForm(request.POST, user=request.user)
     if form.is_valid():
-        d = form.cleaned_data
+        d, was = form.cleaned_data, figures(request.user)
         t = services.record(request.user, d["account"], d["day"], d["amount"] if d["way"] == "in" else -d["amount"], d["description"], category=d["category"] or None)
         services.refresh_recurring(request.user)
-        say(request, f"Added {request.user.money(abs(t.amount), True)} for {t.merchant}.")
+        pop(request, f"Added {request.user.money(abs(t.amount), True)} {'from' if t.amount > 0 else 'for'} {t.merchant}.", was)
     else:
         oops(request, form.first_error)
     return back(request, "activity")
@@ -180,7 +182,7 @@ def regular(request):
         Recurring.objects.update_or_create(
             user=request.user, name=d["name"].strip(), kind=kind_of(category, d["name"].strip(), amount),
             defaults=dict(category=category, cadence=d["cadence"], amount=amount, first_amount=amount, next_date=d["next_date"], day=d["next_date"].day, by_hand=True, cancelled_on=None, ignored=False))
-        say(request, f"{d['name']} added to your forecast.")
+        pop(request, f"{d['name']} added to your forecast.")
         return redirect("regular")
     groups = [(label, icon, [r for r in s.active if r.kind == kind]) for kind, label, icon in
               (("bill", "Bills", "receipt"), ("subscription", "Subscriptions", "repeat"), ("loan", "Loan payments", "credit-card"), ("income", "Money in", "wallet"))]
@@ -240,11 +242,11 @@ def accounts(request):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         request.user.accounts.create(name=d["name"], kind=d["kind"], opening=d["balance"])
-        say(request, f"{d['name']} added.")
+        pop(request, f"{d['name']} added.")
         return redirect("accounts")
     for a in s.accounts:
         a.form = AccountForm(user=request.user, auto_id=f"a{a.id}_%s", initial={"name": a.name, "kind": a.kind, "balance": a.balance})
-    return render(request, "ledger/accounts.html", {"s": s, "form": form})
+    return render(request, "ledger/accounts.html", {"s": s, "form": form, "sources": [a for a in moves.everyday(s) if a.free > 0]})
 
 
 @login_required
@@ -285,12 +287,13 @@ def check_balance(request, pk):
     if not form.is_valid():
         oops(request, form.first_error)
         return back(request)
-    now, gap, money = form.cleaned_data["balance"], a.balance - form.cleaned_data["balance"], request.user.money
+    now, gap, money, was = form.cleaned_data["balance"], a.balance - form.cleaned_data["balance"], request.user.money, figures(request.user)
     if request.POST.get("log") and gap > 0 and a.spendable:
         # Yesterday, not today: it was spent some time since the last check, and shouldn't use up what's safe to spend today.
         services.record(request.user, a, request.user.today() - timedelta(days=1), -gap, "Forgotten small things", category="other")
-        say(request, f"{a.name} is now {money(now, True)}. We added {money(gap, True)} of forgotten spending under yesterday.")
+        done = f"Your bank shows {money(now, True)} in {a.name}. We added {money(gap, True)} of forgotten spending under yesterday."
     else:
-        say(request, f"{a.name} is now {money(now, True)}." + (f" That's {money(abs(gap), True)} {'less' if gap > 0 else 'more'} than we had." if gap else ""))
+        done = f"Your bank shows {money(now, True)} in {a.name}." + (f" That's {money(abs(gap), True)} {'less' if gap > 0 else 'more'} than we had." if gap else "")
     a.set_balance(now)
+    pop(request, done, was)
     return back(request)

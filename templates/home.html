@@ -11,7 +11,7 @@
     <p class="soft">{% if f.safe_per_day %}{% if f.spent_today %}{% amt f.spent_today %} spent so far today. {% endif %}That's {% amt f.safe_per_day %} a day for {{ f.days_left }} day{{ f.days_left|pluralize }}.{% else %}Everything you have is needed for bills before payday.{% endif %}</p>
     <details class="more how"><summary>How we got this {% icon "chevron-down" "turn" %}</summary>
       <dl class="sum">
-        <div><dt>In your everyday accounts</dt><dd>{% amt s.everyday %}</dd></div>
+        <div><dt>Everything in your everyday accounts</dt><dd>{% amt s.everyday %}</dd></div>
         {% if s.set_aside %}<div><dt>Set aside in jars</dt><dd>−{% amt s.set_aside %}</dd></div>{% endif %}
         {% if f.spent_today %}<div><dt>Already spent today</dt><dd>+{% amt f.spent_today %}</dd></div>{% endif %}
         {% if f.incoming %}<div><dt>Coming in before then</dt><dd>+{% amt f.incoming %}</dd></div>{% endif %}

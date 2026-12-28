@@ -16,6 +16,7 @@
   <form class="quick" method="post" action="{% url 'quick_add' %}" data-widget-form>{% csrf_token %}<label class="sr" for="wq">Spent something?</label><input id="wq" name="text" maxlength="700" placeholder="Spent? {{ examples.0 }}" autocomplete="off" required><button class="btn lamp">Add</button></form>
   <p class="said-small" role="status" data-widget-note></p>
 </main>
+<template id="cross">{% icon "x" %}</template>
 <p class="widget-away" hidden>Your balance is floating on top of your other windows. Close it there to bring it back here. Keep this window open.</p>
 </body>
 </html>

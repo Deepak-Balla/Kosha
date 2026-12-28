@@ -84,14 +84,17 @@ class Demo(TestCase):
         from companion.snapshot import Snapshot
 
         from .demo import build_ravi
-        real = User(timezone="Asia/Kolkata").today()
-        for i in range(0, 31, 5):
-            day = real + timedelta(days=i)
+        first = User(timezone="Asia/Kolkata").today().replace(day=1)
+        next_month = (first + timedelta(days=31)).replace(day=1)
+        # the last days of a month are the hard ones: payday on the 1st is too close for money to run out on the way
+        for day in [first, first.replace(day=2), first.replace(day=11), first.replace(day=20)] + [next_month - timedelta(days=i) for i in range(8, 0, -1)]:
             with patch.object(User, "today", lambda self, day=day: day):
-                u = User.objects.create_user(f"r{i}@example.com", None)
+                u = User.objects.create_user(f"r{day}@example.com", None)
                 build_ravi(u)
                 s = Snapshot(u)
                 self.assertEqual((s.forecast.status, s.forecast.short_by), ("short", 3000_00), day)
+                self.assertGreater(s.forecast.short_on, day)          # not out of money already
+                self.assertGreater(s.everyday, 0, day)
                 self.assertTrue(moves.candidates(s), day)
 
 
