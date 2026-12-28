@@ -32,7 +32,7 @@ safe today         safe per day − spent today
 
 ### Money set aside
 
-Money in the cushion or a goal jar stays in the bank, so every account has three figures:
+Money in the cushion or a goal jar stays in the bank, but Kosha takes it off the everyday account it came from:
 
 ```
 bank shows   the opening figure plus every payment. This is what the bank's own app says
@@ -40,8 +40,13 @@ set aside    the part of it that the cushion and goal jars have claimed
 free to use  bank shows − set aside
 ```
 
-- **Free to use is the balance people see** on every page, in the widget and in Ask Kosha. What the bank shows and what is
-  set aside are next to it.
+With ₹30,000 in ICICI and ₹20,000 of it set aside, ICICI shows ₹10,000 and the cushion is listed next to it with ₹20,000.
+
+- **Free to use is the balance people see** for everyday accounts, on every page, in the widget and in Ask Kosha.
+- **The cushion is listed like an account of its own**, for as long as there is money in it.
+- **Savings are left alone.** A savings account always shows its full balance, and the cushion never comes out of one. A
+  goal jar can be kept in savings, but that doesn't lower the balance shown. If an older cushion sits in savings, the
+  Cushion page offers to take it from everyday money instead.
 - **Checking a balance always uses what the bank shows**, because the bank doesn't know about the cushion.
 - Money is only set aside from an account that has it free. If a move needs more than one account, the main one goes first.
 - What if you lost your job still counts everything, cushion included. That's what a cushion is for.

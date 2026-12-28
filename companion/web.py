@@ -20,9 +20,9 @@ def say(request, text):
 
 
 def figures(user):
-    """What is free in each account, saved in each jar and owed on each debt, right now."""
+    """What each account shows, what's saved in each jar and what's owed on each debt, right now."""
     s = Snapshot(user)
-    return {**{("account", a.id): (a.name, a.free) for a in s.accounts}, **{("jar", j.id): (j.name, j.saved) for j in s.jars},
+    return {**{("account", a.id): (a.name, a.net) for a in s.accounts}, **{("jar", j.id): (j.name, j.saved) for j in s.jars},
             **{("debt", d.id): (d.name, d.balance) for d in user.debts.all()}}
 
 

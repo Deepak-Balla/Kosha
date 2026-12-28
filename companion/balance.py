@@ -1,9 +1,11 @@
 """How much do I have? Everything the balance card, the pill at the top and the little widget show.
 
-Money in jars (the cushion and goals) stays in the bank, but it has a job. So every account has three figures:
+Money in jars (the cushion and goals) stays in the bank, but it has a job. So every account has these figures:
     .balance   what the bank app shows
     .aside     the part of it that jars have claimed
-    .free      what's left to use. This is the one people see first, on every page
+    .free      the part that no jar has claimed
+    .net       the one people see, on every page. Everyday accounts: what's free. Savings: the full balance, always
+The cushion itself is listed next to the accounts, as if it were one of them.
 """
 from collections import defaultdict
 from datetime import timedelta
@@ -18,7 +20,7 @@ OLD = 14        # days after which a balance deserves another look
 
 
 def accounts(user):
-    """Every account, with the three figures worked out. Two queries."""
+    """Every account, with its figures worked out. Two queries."""
     kept = defaultdict(int)
     for account_id, kind, n in JarEntry.objects.filter(jar__user=user).order_by().values_list("account_id", "jar__kind").annotate(Sum("amount")):
         kept[account_id, kind] += n
@@ -28,13 +30,18 @@ def accounts(user):
         a.in_cushion, a.in_goals = kept[a.id, "cushion"], kept[a.id, "goal"]
         a.aside = a.in_cushion + a.in_goals
         a.free = a._balance - a.aside
+        a.net = a.free if a.spendable else a._balance
     return rows
 
 
 def totals(rows):
-    return {"accounts": rows, "free": sum(a.free for a in rows if a.spendable), "savings": sum(a.free for a in rows if not a.spendable),
-            "usable": sum(a.free for a in rows), "has_savings": any(not a.spendable for a in rows), "bank": sum(a.balance for a in rows),
-            "cushion": sum(a.in_cushion for a in rows), "goals": sum(a.in_goals for a in rows), "aside": sum(a.aside for a in rows)}
+    """`cushion` and `goals` are all of it. `off_cushion` and `off_goals` are what came off the everyday accounts."""
+    everyday, savings = [a for a in rows if a.spendable], [a for a in rows if not a.spendable]
+    return {"accounts": rows, "free": sum(a.free for a in everyday), "everyday": sum(a.balance for a in everyday), "savings": sum(a.balance for a in savings),
+            "has_savings": bool(savings), "bank": sum(a.balance for a in rows), "cushion": sum(a.in_cushion for a in rows), "goals": sum(a.in_goals for a in rows),
+            "off_cushion": sum(a.in_cushion for a in everyday), "off_goals": sum(a.in_goals for a in everyday),
+            "cushion_in_savings": sum(a.in_cushion for a in savings), "goals_in_savings": sum(a.in_goals for a in savings),
+            "cushion_in": " and ".join(a.name for a in rows if a.in_cushion), "goals_in": " and ".join(a.name for a in rows if a.in_goals)}
 
 
 def purse(user):

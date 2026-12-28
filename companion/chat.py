@@ -91,8 +91,8 @@ def built_in(s, question):
                 f"after keeping {a['bills_before_payday']} for bills due before then.")
     if re.search(r"how much (money )?(do i|have i|i) (have|got)\b(?!.*\b(cushion|jar|goal|save|saved))|\bbalances?\b|in my (bank|account)", q):
         a = facts.balances(s)
-        aside = f" Another {a['set_aside_in_jars']} is set aside in your jars, so your bank shows {a['bank_shows_in_all']} in all." if a["set_aside_in_jars"] else ""
-        return f"You have {a['free_in_everyday_accounts']} free in everyday accounts and {a['free_in_savings']} in savings.{aside} Today's safe amount is {facts.safe_to_spend(s)['left_to_spend_today']}."
+        aside = f" Another {a['set_aside_from_everyday_accounts']} of everyday money is set aside, so your bank shows {a['bank_shows_in_all']} in all." if a["set_aside_from_everyday_accounts"] else ""
+        return f"You have {a['free_in_everyday_accounts']} free in everyday accounts and {a['savings']} in savings.{aside} Today's safe amount is {facts.safe_to_spend(s)['left_to_spend_today']}."
     if re.search(r"(can|could|should) i (save|put away|set aside)|save (each|every|a|per) month|left over", q):
         a = facts.left_each_month(s)
         if a["comes_out_ahead"]:

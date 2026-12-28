@@ -51,6 +51,7 @@ document.addEventListener("click", (e) => {
   if (d) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
+    if (sheet?.contains(opener)) closePop(sheet);
     for (const k in opener.dataset) if (k.startsWith("set")) { const box = $(`[name="${k.slice(3).toLowerCase()}"]`, d); if (box) box.value = opener.dataset[k]; }
     return openPop(d);
   }
@@ -139,7 +140,10 @@ $$("form[data-aside]").forEach((f) => {
     $$("button", chips).forEach((c) => c.setAttribute("aria-pressed", Number(c.value) === n));
     if (!n) return;
     put("jar", saved, taking ? Math.max(0, saved - n) : saved + n);
-    if (!taking) { $("[data-from]", flow).textContent = account().name; put("from", room(), room() - n); }
+    if (!taking) {
+      $("[data-from]", flow).textContent = account().name; put("from", room(), room() - n);
+      $("[data-from]", flow).parentElement.hidden = "savings" in account();      // savings always show the full balance, so nothing changes there
+    }
   };
   const offer = () => {
     const picks = [...new Set([...(usual > 0 ? [Math.min(Number(usual), saved)] : [0.1, 0.25, 0.5].map((x) => roundish(room() * x))), ...(taking ? [saved] : [])])].filter((n) => n > 0 && n <= room());
@@ -155,6 +159,17 @@ $$("form[data-aside]").forEach((f) => {
   from?.addEventListener("change", () => { offer(); show(); });
   f.closest("dialog").addEventListener("pop", show);
   offer();
+});
+
+/* the balance widget: the latest figures, fetched each time it opens */
+const mini = $("[data-fill-from]");
+mini?.closest("dialog").addEventListener("pop", async () => {
+  try {
+    const r = await fetch(mini.dataset.fillFrom);
+    if (r.status === 423 || r.redirected) return location.reload();              // locked or signed out: the page knows what to show
+    if (!r.ok) throw new Error();
+    mini.innerHTML = await r.text();                                             // our own page, already escaped by the server
+  } catch { mini.replaceChildren(make("p", "soft", "Can't reach Kosha right now. Please try again.")); }
 });
 
 /* news about money: a tick, what changed, and it leaves by itself unless you're reading it */
@@ -381,11 +396,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 
 /* ---------- your balance: the small window, and pages that keep up with it ---------- */
 const koshaNews = "BroadcastChannel" in window ? new BroadcastChannel("kosha") : null;
-document.addEventListener("click", (e) => {
-  const link = e.target.closest("[data-popout]");
-  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia("(max-width: 860px)").matches) return;      // on a phone it's an ordinary page
-  if (window.open(link.href, "kosha-widget", "popup,width=360,height=500")) { e.preventDefault(); $("#purse")?.hidePopover?.(); }
-});
 const purse = $("[data-purse]");
 if (purse && koshaNews) koshaNews.addEventListener("message", async (e) => {
   if (e.data === "locked") return;

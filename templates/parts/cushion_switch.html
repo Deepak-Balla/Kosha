@@ -1,0 +1,3 @@
+{% load kosha %}{% comment %}For a cushion that was set aside out of savings. Give it: inside, the amount.{% endcomment %}
+<p class="soft">{% amt inside 1 %} of your cushion sits in savings, so it isn’t taken off your everyday balance.</p>
+<form method="post" action="{% url 'cushion' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn line sm" name="do" value="switch">Take it from my everyday money instead</button></form>

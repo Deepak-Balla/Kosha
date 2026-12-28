@@ -104,11 +104,12 @@ def income(s, period="this_month"):
 
 
 def balances(s):
-    """Free to use, set aside, and what the bank shows, which is both together."""
+    """Free to use, set aside, savings, and what the bank shows, which is all of them together."""
     m, t = s.money, balance.totals(s.accounts)
-    return {"free_in_everyday_accounts": m(t["free"]), "free_in_savings": m(t["savings"]), "set_aside_in_jars": m(t["aside"]) if t["aside"] else None,
+    off = t["off_cushion"] + t["off_goals"]
+    return {"free_in_everyday_accounts": m(t["free"]), "savings": m(t["savings"]), "set_aside_from_everyday_accounts": m(off) if off else None, "cushion": m(t["cushion"]),
             "bank_shows_in_all": m(t["bank"]), "owed": m(sum(d.balance for d in s.debts)),
-            "accounts": [{"name": a.name, "free_to_use": m(a.free), "set_aside": m(a.aside), "bank_shows": m(a.balance)} for a in s.accounts]}
+            "accounts": [{"name": a.name, "balance_in_kosha": m(a.net), "set_aside": m(a.aside), "bank_shows": m(a.balance)} for a in s.accounts]}
 
 
 def left_each_month(s):

@@ -113,7 +113,65 @@ class SetAside(Money):
             self.assertContains(self.client.get(page), "₹7,000", msg_prefix=page)
         for page in ("/", "/widget/", "/api/live/?part=purse", "/money/accounts/"):
             self.assertContains(self.client.get(page), "₹3,000", msg_prefix=page)               # and it's kept track of
-        self.assertIn("₹7,000 free in everyday accounts and ₹5,000 in savings. Another ₹3,000 is set aside in your jars, so your bank shows ₹15,000", chat.built_in(Snapshot(self.u), "what is my balance"))
+        self.assertIn("₹7,000 free in everyday accounts and ₹5,000 in savings. Another ₹3,000 of everyday money is set aside, so your bank shows ₹15,000", chat.built_in(Snapshot(self.u), "what is my balance"))
+
+    def test_thirty_thousand_with_twenty_set_aside(self):
+        """ICICI shows 10,000, the cushion is an account of its own with 20,000, and savings aren't touched."""
+        self.a.name = "ICICI"
+        self.a.save()
+        self.a.set_balance(30_000_00)
+        self.aside(20_000, self.a.id)
+        t = balance.purse(self.u)
+        self.assertEqual({a.name: a.net for a in t["accounts"]}, {"ICICI": 10_000_00, "Nest egg": 5_000_00})
+        self.assertEqual((t["free"], t["cushion"], t["cushion_in"], t["savings"]), (10_000_00, 20_000_00, "ICICI", 5_000_00))
+        for page in ("/money/accounts/", "/"):
+            r = self.client.get(page)
+            for text in ("<b>Cushion</b>", "Kept in ICICI", "₹10,000", "₹20,000", "₹5,000"):
+                self.assertContains(r, text, msg_prefix=page)
+        self.client.post(reverse("cushion"), {"do": "take", "amount": "20000"})
+        self.assertNotContains(self.client.get("/money/accounts/"), "<b>Cushion</b>")        # it's only there while there's money in it
+
+    def test_savings_are_left_alone(self):
+        self.assertContains(self.aside(100, self.nest.id), "Savings are left alone")
+        self.assertEqual(self.three(self.nest), (5_000_00, 0, 5_000_00))
+        self.assertNotContains(self.client.get(reverse("cushion")), f'<option value="{self.nest.id}"')
+        jar = self.u.jars.create(name="Trip", target=9_000_00)
+        self.client.post(reverse("change_goal", args=[jar.id]), {"do": "add", "amount": "2000", "source": self.nest.id})       # a goal can be kept there...
+        t = balance.purse(self.u)
+        self.assertEqual((t["goals"], t["off_goals"], t["savings"], t["free"]), (2_000_00, 0, 5_000_00, 10_000_00))       # ...without changing any balance
+        self.assertContains(self.client.get("/money/accounts/"), "Part of your savings")     # said out loud, so nobody counts it twice
+        self.client.post(reverse("change_goal", args=[jar.id]), {"do": "add", "amount": "300", "source": self.a.id})
+        self.assertContains(self.client.get("/money/accounts/"), "of it is part of your savings")
+
+    def test_an_older_cushion_in_savings_can_come_out_of_everyday_money(self):
+        moves.add_to_jar(moves.ensure_cushion(self.u, 1), self.nest, 4_000_00, self.u.today())
+        self.assertEqual((balance.purse(self.u)["free"], balance.purse(self.u)["savings"]), (10_000_00, 5_000_00))
+        for page in ("/plan/cushion/", "/money/accounts/", "/"):
+            self.assertContains(self.client.get(page), "Take it from my everyday money instead", msg_prefix=page)
+        self.a.set_balance(3_000_00)
+        self.assertContains(self.client.post(reverse("cushion"), {"do": "switch"}, follow=True), "that much free")
+        self.assertEqual(self.three(self.nest)[1], 4_000_00)                                 # nothing half done
+        self.a.set_balance(10_000_00)
+        r = self.client.post(reverse("cushion"), {"do": "switch"}, follow=True)
+        self.assertContains(r, "left alone")
+        self.assertNotContains(r, "Take it from my everyday money instead")
+        self.assertEqual((self.three(self.a), self.three(self.nest)), ((10_000_00, 4_000_00, 6_000_00), (5_000_00, 0, 5_000_00)))
+        self.assertEqual(Snapshot(self.u).cushion_saved, 4_000_00)
+
+    def test_back_to_the_page_it_was_done_on(self):
+        self.assertRedirects(self.client.post(reverse("cushion"), {"do": "add", "amount": "10", "next": "/money/accounts/"}), "/money/accounts/")
+        self.assertRedirects(self.client.post(reverse("cushion"), {"do": "add", "amount": "10", "next": "https://evil.example/"}), "/plan/cushion/")
+
+    def test_no_accounts_no_widget_button(self):
+        self.u.accounts.all().delete()
+        self.assertNotContains(self.client.get("/"), "my-balance")
+
+    def test_the_widget_opens_on_the_page(self):
+        for page in ("/", "/plan/", "/money/"):
+            r = self.client.get(page)
+            self.assertContains(r, 'data-pop="my-balance"', msg_prefix=page)
+            self.assertContains(r, 'id="my-balance"', count=1, msg_prefix=page)
+            self.assertNotContains(r, "data-popout", msg_prefix=page)
 
     def test_the_pop_up_says_what_changed(self):
         r = self.aside(3000, self.a.id)
@@ -164,7 +222,7 @@ class SetAside(Money):
 
     def test_history_keeps_a_running_total(self):
         self.aside(3000, self.a.id)
-        self.aside(500, self.nest.id)
+        self.aside(500, self.a.id)
         self.client.post(reverse("cushion"), {"do": "take", "amount": "1000"})
         self.assertEqual([e.after for e in self.client.get(reverse("cushion")).context["entries"]], [2_500_00, 3_500_00, 3_000_00])
 

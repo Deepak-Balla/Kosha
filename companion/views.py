@@ -16,7 +16,7 @@ from ledger.services import record
 from . import alerts, balance, chat, moves, story
 from .forms import BalanceForm, DebtForm, GoalForm, KForm, MoneyField, PlanForm
 from .models import Debt, Move
-from .web import figures, oops, pop, say, slow_down, snap
+from .web import back, figures, oops, pop, say, slow_down, snap
 
 
 # ---------------------------------------------------------------- home
@@ -89,7 +89,7 @@ class JarForm(KForm):
 
 
 def _jar_move(request, s, jar):
-    """Put money in or take money out of a jar. `source` is an account, or "savings" or "everyday" for whichever has it."""
+    """Put money in or take money out of a jar. `source` is an account. Without one, everyday money is used."""
     form = JarForm(request.POST, user=request.user)
     if not form.is_valid():
         oops(request, form.first_error)
@@ -99,7 +99,10 @@ def _jar_move(request, s, jar):
         moves.take_from_jar(jar, amount, s.today)
         pop(request, f"{m(min(amount, jar.saved), True)} taken out of {jar.name}. That's what it's there for.", was)
         return
-    accounts = [a for a in s.accounts if str(a.id) == source] or (moves.fullest_savings(s) if source == "savings" else moves.everyday_first(s))
+    accounts = [a for a in s.accounts if str(a.id) == source] or moves.everyday(s)
+    if jar.kind == "cushion" and not all(a.spendable for a in accounts):
+        oops(request, "Your cushion comes out of an everyday account. Savings are left alone.")
+        return
     room = sum(max(0, a.free) for a in accounts)
     if amount > room:
         oops(request, f"You only have {m(room)} free there right now.")
@@ -112,9 +115,17 @@ def _jar_move(request, s, jar):
 def cushion(request):
     s = snap(request)
     if request.method == "POST":
+        if request.POST.get("do") == "switch" and s.cushion:
+            was = figures(request.user)
+            amount = moves.out_of_savings(s)
+            if amount is None:
+                oops(request, "Your everyday accounts don't have that much free right now.")
+            else:
+                pop(request, "Your cushion now comes out of your everyday money. Your savings are left alone.", was)
+            return back(request, "cushion")
         jar = moves.ensure_cushion(request.user, s.monthly_needs)
         _jar_move(request, s, next(j for j in snap(request).jars if j.id == jar.id))
-        return redirect("cushion")
+        return back(request, "cushion")
     steps = [("1 week", s.monthly_needs * 7 // 30), ("1 month", s.monthly_needs), ("3 months", s.monthly_needs * 3), ("6 months", s.monthly_needs * 6)]
     steps = [{"name": n, "amount": a, "reached": s.cushion_saved >= a} for n, a in steps]
     goal = next((x for x in steps if not x["reached"]), steps[-1])
@@ -125,7 +136,8 @@ def cushion(request):
         left -= e.amount
     return render(request, "plan/cushion.html", {
         "s": s, "steps": steps, "goal": goal, "percent": min(100, s.cushion_saved * 100 // top), "days": dates.cover(s.cushion_saved * 30 / s.monthly_needs) if s.monthly_needs else "",
-        "entries": entries, "sources": sorted((a for a in s.accounts if a.free > 0), key=lambda a: a.spendable), "holding": [a for a in s.accounts if a.in_cushion],
+        "entries": entries, "sources": [a for a in moves.everyday(s) if a.free > 0], "holding": [a for a in s.accounts if a.in_cushion],
+        "in_savings": sum(a.in_cushion for a in s.accounts if not a.spendable),
     })
 
 

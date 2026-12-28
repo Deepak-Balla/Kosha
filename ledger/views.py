@@ -8,6 +8,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
+from companion import moves
 from companion.forms import AccountForm, BalanceForm, PaymentForm, RegularForm
 from companion.web import back, figures, oops, pop, say, slow_down, snap
 from engine import dates, textin
@@ -245,7 +246,7 @@ def accounts(request):
         return redirect("accounts")
     for a in s.accounts:
         a.form = AccountForm(user=request.user, auto_id=f"a{a.id}_%s", initial={"name": a.name, "kind": a.kind, "balance": a.balance})
-    return render(request, "ledger/accounts.html", {"s": s, "form": form})
+    return render(request, "ledger/accounts.html", {"s": s, "form": form, "sources": [a for a in moves.everyday(s) if a.free > 0]})
 
 
 @login_required

@@ -101,14 +101,7 @@ def _cushion_moves(s):
     need = max(0, s.monthly_needs - s.cushion_saved)
     if not need:
         return
-    if s.idle >= 20 * money.unit(cur) and s.idle * 20 > s.monthly_needs:
-        amount = min(need, money.nice(s.idle * 6 // 10, cur, down=True))
-        left = s.idle - amount
-        yield Spec("cushion:idle", "cushion_idle", (1, 2), 82, f"Turn {m(amount)} of your savings into a cushion",
-                   f"You have {m(s.idle)} in savings that isn't set aside for anything. Naming part of it your cushion covers {dates.cover(amount * 30 / s.monthly_needs)} of must-pay costs. The money stays where it is"
-                   + (f", and {m(left)} is still free." if left > 0 else "."),
-                   yes="Make it my cushion", icon="umbrella", amount=amount, done=f"You now have a cushion of {m(s.cushion_saved + amount)}. That's what calm feels like.")
-    f = s.forecast
+    f = s.forecast                                      # the cushion comes out of everyday money. Savings are left alone
     if f.status == "ok" and f.spare > 0 and f.days_left > 1:
         amount = min(need, money.nice(f.spare * 15 // 100, cur, down=True))
         if amount >= max(money.unit(cur), s.monthly_needs // 200):
@@ -229,12 +222,25 @@ def set_aside(jar, accounts, amount, day):
             amount -= part
 
 
-def everyday_first(s):
+def everyday(s):
+    """The accounts people spend from, the main one first."""
     return sorted((a for a in s.accounts if a.spendable), key=lambda a: a != s.main_account)
 
 
-def fullest_savings(s):
-    return sorted((a for a in s.accounts if not a.spendable), key=lambda a: -a.free)
+def out_of_savings(s):
+    """Older cushions could sit in a savings account. Claim the same amount from everyday money instead, so savings are left alone.
+
+    -> the amount, or None if the everyday accounts don't have it free.
+    """
+    held = [a for a in s.accounts if not a.spendable and a.in_cushion > 0]
+    amount = sum(a.in_cushion for a in held)
+    if amount > sum(max(0, a.free) for a in everyday(s)):
+        return None
+    with transaction.atomic():
+        for a in held:
+            add_to_jar(s.cushion, a, -a.in_cushion, s.today)
+        set_aside(s.cushion, everyday(s), amount, s.today)
+    return amount
 
 
 def take_from_jar(jar, amount, day):
@@ -281,11 +287,10 @@ def _do(s, spec):
         move_between(user, s.savings_account, s.main_account, spec.amount, today)
     elif spec.kind.startswith("leak_") and spec.ref:
         user.recurring.filter(id=spec.ref).update(cancelled_on=today)
-    elif spec.kind in ("cushion_idle", "good_day"):
-        jar = ensure_cushion(user, s.monthly_needs)
-        set_aside(jar, fullest_savings(s) if spec.kind == "cushion_idle" else everyday_first(s), spec.amount, today)
+    elif spec.kind == "good_day":
+        set_aside(ensure_cushion(user, s.monthly_needs), everyday(s), spec.amount, today)
     elif spec.kind == "goal_topup":
-        set_aside(user.jars.get(id=spec.ref), everyday_first(s), spec.amount, today)
+        set_aside(user.jars.get(id=spec.ref), everyday(s), spec.amount, today)
     elif spec.kind == "debt_lump":
         debt = user.debts.get(id=spec.ref)
         debt.balance = max(0, debt.balance - spec.amount)

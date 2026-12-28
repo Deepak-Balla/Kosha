@@ -1,5 +1,6 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -22,6 +23,10 @@ def person(email="a@example.com", **kw):
 
 class Upload(TestCase):
     def setUp(self):
+        # The sample statement ends on 19 December 2026. Weeks later its subscriptions rightly count as stopped, so stay near that day.
+        clock = patch.object(User, "today", return_value=date(2026, 12, 20))
+        clock.start()
+        self.addCleanup(clock.stop)
         self.user = person()
         self.client.force_login(self.user)
         self.account = self.user.accounts.get()

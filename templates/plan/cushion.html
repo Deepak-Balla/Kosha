@@ -11,11 +11,12 @@
     {% if entries %}<section class="card"><h2>What went in and out</h2><ul class="rows">{% for e in entries %}<li><span class="tile {% if e.amount > 0 %}joy{% endif %}">{% if e.amount > 0 %}{% icon "arrow-down-left" %}{% else %}{% icon "arrow-up-right" %}{% endif %}</span><span class="main"><b>{% if e.amount > 0 %}Set aside{% else %}Taken out{% endif %}</b><span>{{ e.day|short_day }}, in {{ e.account.name }}</span></span><span class="num">{% signed e.amount %}<small>{% amt e.after 1 %} in all</small></span></li>{% endfor %}</ul></section>{% endif %}
   </div>
   <div class="stack">
-    <section class="card"><h2>Where it’s kept</h2>{% if holding %}<ul class="rows">{% for a in holding %}<li><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b><span>Bank shows {% amt a.balance 1 %}, {% amt a.free 1 %} is free</span></span><span class="num">{% amt a.in_cushion 1 %}</span></li>{% endfor %}</ul>
-      {% else %}<p class="soft">In your own bank account. When you set money aside, Kosha takes it off that account’s balance everywhere, so you don’t spend it by accident.</p>{% endif %}</section>
+    <section class="card"><h2>Where it’s kept</h2>{% if holding %}<ul class="rows">{% for a in holding %}<li><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b><span>{% if a.spendable %}Bank shows {% amt a.balance 1 %}, {% amt a.net 1 %} is free{% else %}Part of your savings{% endif %}</span></span><span class="num">{% amt a.in_cushion 1 %}</span></li>{% endfor %}</ul>
+      {% else %}<p class="soft">In your own bank account. When you set money aside, Kosha takes it off that account’s balance everywhere, so you don’t spend it by accident.</p>{% endif %}
+      {% if in_savings %}<div class="stack tight" style="margin-top:14px">{% include "parts/cushion_switch.html" with inside=in_savings %}</div>{% endif %}</section>
     <p class="note">{% icon "info" %}<span>Nothing moves at your bank. Its app still shows the full amount, and Kosha keeps track of the part that’s your cushion.</span></p>
     <p class="note">{% icon "calculator" %}<span>One month of must-pays for you is about <b>{% amt s.monthly_needs %}</b>: rent, bills, loan payments and basics like food and transport.</span></p>
   </div>
 </div>
-{% url 'cushion' as here %}{% include "parts/aside.html" with uid="cushion" url=here jar_name="My cushion" saved=s.cushion_saved %}
+{% url 'cushion' as here %}{% include "parts/aside.html" with uid="cushion" url=here jar_name="My cushion" saved=s.cushion_saved everyday_only=1 %}
 {% endblock %}
