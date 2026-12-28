@@ -1,0 +1,20 @@
+{% load kosha %}{% comment %}The pop-ups that put money in a jar and take it out. Give it: uid, url, jar_name, saved, sources (accounts with money free).{% endcomment %}
+<dialog class="pop" id="{{ uid }}-add" aria-labelledby="{{ uid }}-add-title">{% include "parts/pop_head.html" with id=uid|add:"-add" ico="coins" title="Set some aside" %}
+  {% if sources %}<form method="post" action="{{ url }}" class="stack" data-aside data-symbol="{{ user.currency|symbol }}" data-saved="{{ saved|whole:user.currency }}">{% csrf_token %}<input type="hidden" name="do" value="add">
+    <div class="field big-field"><label for="{{ uid }}-n">How much?</label><div class="withsym" style="--sym:{{ user.currency|symbol|length }}"><span>{{ user.currency|symbol }}</span><input id="{{ uid }}-n" name="amount" inputmode="decimal" autocomplete="off" maxlength="24" required autofocus></div></div>
+    <div class="egs" data-chips hidden></div>
+    <div class="field"><label for="{{ uid }}-s">From</label><select id="{{ uid }}-s" name="source">{% for a in sources %}<option value="{{ a.id }}" data-free="{{ a.free|whole:user.currency }}" data-name="{{ a.name }}">{{ a.name }} ({% amt a.free %} free)</option>{% endfor %}</select></div>
+    <dl class="flow" data-flow aria-live="polite" hidden><div><dt data-from></dt><dd><span class="amt" data-from-was></span>{% icon "arrow-right" %}<b class="amt" data-from-now></b></dd></div><div class="up"><dt>{{ jar_name }}</dt><dd><span class="amt" data-jar-was></span>{% icon "arrow-right" %}<b class="amt" data-jar-now></b></dd></div></dl>
+    <p class="note warn" data-over hidden>{% icon "info" %}<span>That’s more than is free in this account.</span></p>
+    <button class="btn wide" data-say="Set aside">Set aside</button>
+    <p class="small soft">The money stays in your bank. Kosha just stops counting it as free to use.</p></form>
+  {% else %}<p class="note">{% icon "info" %}<span>None of your accounts has money free to set aside right now.</span></p>{% endif %}
+</dialog>
+{% if saved %}<dialog class="pop" id="{{ uid }}-take" aria-labelledby="{{ uid }}-take-title">{% include "parts/pop_head.html" with id=uid|add:"-take" ico="hand-coins" title="Take some out" %}
+  <form method="post" action="{{ url }}" class="stack" data-aside="take" data-symbol="{{ user.currency|symbol }}" data-saved="{{ saved|whole:user.currency }}">{% csrf_token %}<input type="hidden" name="do" value="take">
+    <div class="field big-field"><label for="{{ uid }}-t">How much do you need?</label><div class="withsym" style="--sym:{{ user.currency|symbol|length }}"><span>{{ user.currency|symbol }}</span><input id="{{ uid }}-t" name="amount" inputmode="decimal" autocomplete="off" maxlength="24" required autofocus></div></div>
+    <div class="egs" data-chips hidden></div>
+    <dl class="flow" data-flow aria-live="polite" hidden><div class="down"><dt>{{ jar_name }}</dt><dd><span class="amt" data-jar-was></span>{% icon "arrow-right" %}<b class="amt" data-jar-now></b></dd></div></dl>
+    <button class="btn wide" data-say="Take out">Take out</button>
+    <p class="small soft">It becomes free to use again in the account it was sitting in.</p></form>
+</dialog>{% endif %}

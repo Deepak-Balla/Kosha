@@ -40,6 +40,24 @@ def amts(text):
 
 
 @register.filter
+def news(message):
+    """Take a message from web.pop() apart again: what happened, and what it changed."""
+    text, *changes = str(message).split("\n")
+    return {"text": text, "changes": [c.split("\t") for c in changes]}
+
+
+@register.filter
+def whole(minor, currency):
+    """Whole rupees or dollars as a bare number, for the scripts."""
+    return minor // money.unit(currency)
+
+
+@register.filter
+def symbol(currency):
+    return money.symbol(currency)
+
+
+@register.filter
 def nice_day(d, today=None):
     return dates.day_name(d, today)
 

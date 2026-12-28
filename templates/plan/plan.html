@@ -8,7 +8,7 @@
     <section class="night" style="padding-bottom:0">{% house s.floors %}</section>
     <section class="card"><h2>So far</h2><dl class="facts"><div><dt>Freed every month</dt><dd>{% amt freed %}</dd></div><div><dt>Moves you've made</dt><dd>{{ accepted }}</dd></div></dl></section>
     <section class="card"><h2>Look ahead, look back</h2><ul class="rows">
-      <li><span class="tile">{% icon "calendar-heart" %}</span><span class="main"><b>Big days</b><span>Festivals, fees, weddings</span></span><a class="btn line sm" href="{% url 'calendar' %}">Open</a></li>
+      <li><span class="tile">{% icon "calendar-heart" %}</span><span class="main"><b>Big days</b><span>Festivals, fees, weddings</span></span>{% if s.overdue %}<span class="tag joy">{{ s.overdue|length }} to answer</span>{% endif %}<a class="btn line sm" href="{% url 'calendar' %}">Open</a></li>
       <li><span class="tile">{% icon "book-open" %}</span><span class="main"><b>Last month's story</b><span>Where it all went</span></span><a class="btn line sm" href="{% url 'story' %}">Read</a></li></ul></section>
   </div>
 </div>

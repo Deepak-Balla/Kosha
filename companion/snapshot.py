@@ -6,11 +6,11 @@ from collections import defaultdict
 from datetime import timedelta
 from functools import cached_property
 
-from django.db.models import Sum
-
 from engine import dates, floors, forecast, leaks, recurring
 from engine.categories import CATEGORIES, SPEND
 from engine.recurring import per_month
+
+from . import balance
 
 HISTORY = 200
 
@@ -24,10 +24,7 @@ class Snapshot:
     # ------------------------------------------------------------ what you have
     @cached_property
     def accounts(self):
-        accounts = list(self.user.accounts.annotate(moved=Sum("transactions__amount")))
-        for a in accounts:
-            a._balance = a.opening + (a.moved or 0)
-        return accounts
+        return balance.accounts(self.user)
 
     @cached_property
     def everyday(self):
@@ -117,6 +114,11 @@ class Snapshot:
     @cached_property
     def plans(self):
         return list(self.user.plans.filter(paid=False, day__gte=self.today).select_related("jar"))
+
+    @cached_property
+    def overdue(self):
+        """Big days that went by without an answer. Nobody knows yet if they were paid, so the forecast leaves them out."""
+        return list(self.user.plans.filter(paid=False, day__lt=self.today).select_related("jar"))
 
     @cached_property
     def tastes(self):

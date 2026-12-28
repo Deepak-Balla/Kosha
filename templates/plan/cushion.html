@@ -4,17 +4,18 @@
 <div class="head"><div><h1>Your cushion</h1><p>Money for bad surprises: a lost job, a hospital bill, a broken phone. It turns an emergency into an inconvenience.</p></div></div>
 <div class="cols">
   <div class="stack">
-    <section class="card stack"><div><p class="soft">{% if s.cushion_saved %}Covers {{ days }} of must-pay costs{% else %}Nothing here yet{% endif %}</p><p class="figure">{% amt s.cushion_saved %}</p></div>
+    <section class="card stack shine"><div><p class="soft">{% if s.cushion_saved %}Covers {{ days }} of must-pay costs{% else %}Nothing here yet{% endif %}</p><p class="figure">{% amt s.cushion_saved %}</p></div>
       <div><div class="meter lamp" role="progressbar" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to {{ goal.name }}"><i style="width:{{ percent }}%"></i></div><p class="soft" style="margin-top:8px">Next: {{ goal.name }}, which is {% amt goal.amount %}</p></div>
+      <div class="acts"><button class="btn" type="button" data-pop="cushion-add">{% icon "plus" %} Set some aside</button>{% if s.cushion_saved %}<button class="btn line" type="button" data-pop="cushion-take">I need to use it</button>{% endif %}</div>
       <ul class="steps">{% for x in steps %}<li class="{% if x.reached %}yes{% endif %}"><b>{% if x.reached %}{% icon "check" %} {% endif %}{{ x.name }}</b>{% amt x.amount %}</li>{% endfor %}</ul></section>
-    {% if entries %}<section class="card"><h2>What went in and out</h2><ul class="rows">{% for e in entries %}<li><span class="main"><b>{% if e.amount > 0 %}Set aside{% else %}Taken out{% endif %}</b><span>{{ e.day|short_day }}, in {{ e.account.name }}</span></span><span class="num">{% signed e.amount %}</span></li>{% endfor %}</ul></section>{% endif %}
+    {% if entries %}<section class="card"><h2>What went in and out</h2><ul class="rows">{% for e in entries %}<li><span class="tile {% if e.amount > 0 %}joy{% endif %}">{% if e.amount > 0 %}{% icon "arrow-down-left" %}{% else %}{% icon "arrow-up-right" %}{% endif %}</span><span class="main"><b>{% if e.amount > 0 %}Set aside{% else %}Taken out{% endif %}</b><span>{{ e.day|short_day }}, in {{ e.account.name }}</span></span><span class="num">{% signed e.amount %}<small>{% amt e.after 1 %} in all</small></span></li>{% endfor %}</ul></section>{% endif %}
   </div>
   <div class="stack">
-    <section class="card"><h2>Set some aside</h2><form method="post" class="stack tight">{% csrf_token %}{% include "parts/field.html" with field=form.amount %}
-      <div class="field"><label for="source">From</label><select id="source" name="source">{% if s.savings_account %}<option value="savings">Savings ({% amt s.idle %} not set aside yet)</option>{% endif %}<option value="everyday">Everyday money ({% amt s.free %} free)</option></select></div>
-      <div class="acts"><button class="btn" name="do" value="add">Set aside</button>{% if s.cushion_saved %}<button class="btn line" name="do" value="take">I need to use it</button>{% endif %}</div></form></section>
-    <p class="note">{% icon "info" %}<span>The money stays in your own bank account. Kosha just stops counting it as money to spend.</span></p>
+    <section class="card"><h2>Where it’s kept</h2>{% if holding %}<ul class="rows">{% for a in holding %}<li><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b><span>Bank shows {% amt a.balance 1 %}, {% amt a.free 1 %} is free</span></span><span class="num">{% amt a.in_cushion 1 %}</span></li>{% endfor %}</ul>
+      {% else %}<p class="soft">In your own bank account. When you set money aside, Kosha takes it off that account’s balance everywhere, so you don’t spend it by accident.</p>{% endif %}</section>
+    <p class="note">{% icon "info" %}<span>Nothing moves at your bank. Its app still shows the full amount, and Kosha keeps track of the part that’s your cushion.</span></p>
     <p class="note">{% icon "calculator" %}<span>One month of must-pays for you is about <b>{% amt s.monthly_needs %}</b>: rent, bills, loan payments and basics like food and transport.</span></p>
   </div>
 </div>
+{% url 'cushion' as here %}{% include "parts/aside.html" with uid="cushion" url=here jar_name="My cushion" saved=s.cushion_saved %}
 {% endblock %}

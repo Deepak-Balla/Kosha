@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load kosha %}{% block title %}Regular payments{% endblock %}
 {% block main %}
 <a class="crumb" href="{% url 'activity' %}">{% icon "chevron-left" %}Money</a>
-<div class="head"><div><h1>Regular payments</h1><p>{% if total %}About {% amt total %} leaves on its own every month. {% endif %}Kosha spots these from your payments and keeps them aside in your forecast.</p></div></div>
+<div class="head"><div><h1>Regular payments</h1><p>{% if total %}About {% amt total %} leaves on its own every month. {% endif %}Kosha spots these from your payments and keeps them aside in your forecast.</p></div><button class="btn" type="button" data-pop="new-regular">{% icon "plus" %} Add one yourself</button></div>
 <div class="cols">
   <div class="stack">
     {% for label, ico, rows in groups %}<section class="card"><h2>{{ label }}</h2><div>{% for r in rows %}
@@ -9,8 +9,10 @@
         <div class="panel stack tight"><form method="post" action="{% url 'change_regular' r.id %}" class="grid2">{% csrf_token %}<input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="way" value="{% if r.amount > 0 %}in{% else %}out{% endif %}">{% include "parts/field.html" with field=r.form.amount %}{% include "parts/field.html" with field=r.form.cadence %}{% include "parts/field.html" with field=r.form.next_date %}{% if r.amount < 0 %}{% include "parts/field.html" with field=r.form.category %}{% else %}<input type="hidden" name="category" value="income">{% endif %}<button class="btn sm" name="do" value="edit">Save</button></form>
         <form method="post" action="{% url 'change_regular' r.id %}" class="acts">{% csrf_token %}{% if r.amount < 0 %}<button class="btn line sm" name="do" value="cancel">I've cancelled this</button>{% if r.kind == "subscription" %}<button class="btn line sm" name="do" value="protect">{% icon "heart" %} {% if r.protected %}Stop protecting{% else %}I love this{% endif %}</button>{% endif %}{% endif %}<button class="plain" name="do" value="delete">Not a regular payment</button></form></div></details>{% endfor %}</div></section>
     {% empty %}<section class="card empty">{% icon "repeat" %}<h2>None yet</h2><p>Add a statement and Kosha will find your bills on its own, or type one in.</p><a class="btn" href="{% url 'add_statement' %}">Add a statement</a></section>{% endfor %}
+  </div>
+  <div class="stack"><section class="card"><h2>Every month</h2><dl class="facts"><div><dt>Goes out on its own</dt><dd>{% amt total %}</dd></div></dl></section>
     {% if cancelled %}<section class="card"><h2>Cancelled</h2><ul class="rows">{% for r in cancelled %}<li><span class="main"><b>{{ r.name }}</b><span>{% if r.still_charging %}Charged you again on {{ r.last_date|short_day }}{% else %}Since {{ r.cancelled_on|short_day }}{% endif %}</span></span>{% if r.still_charging %}<span class="tag bad">Still charging</span>{% endif %}<form method="post" action="{% url 'change_regular' r.id %}">{% csrf_token %}<button class="btn line sm" name="do" value="restore">Bring back</button></form></li>{% endfor %}</ul></section>{% endif %}
   </div>
-  <section class="card"><h2>Add one yourself</h2><form method="post" class="stack tight">{% csrf_token %}{% for f in form %}{% include "parts/field.html" with field=f %}{% endfor %}<button class="btn">Add</button></form></section>
 </div>
+<dialog class="pop" id="new-regular" aria-labelledby="new-regular-title"{% if form.errors %} data-open{% endif %}>{% include "parts/pop_head.html" with id="new-regular" ico="repeat" title="Add a regular payment" %}<form method="post" class="stack tight">{% csrf_token %}{% for f in form %}{% include "parts/field.html" with field=f %}{% endfor %}<button class="btn wide">Add</button></form></dialog>
 {% endblock %}

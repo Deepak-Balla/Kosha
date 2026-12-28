@@ -16,7 +16,7 @@ from ledger.services import record
 from . import alerts, balance, chat, moves, story
 from .forms import BalanceForm, DebtForm, GoalForm, KForm, MoneyField, PlanForm
 from .models import Debt, Move
-from .web import back, oops, say, slow_down, snap
+from .web import figures, oops, pop, say, slow_down, snap
 
 
 # ---------------------------------------------------------------- home
@@ -64,12 +64,12 @@ def live(request):
 @login_required
 @require_POST
 def answer_move(request):
-    s, reply = snap(request), request.POST.get("reply", "")
+    s, reply, was = snap(request), request.POST.get("reply", ""), figures(request.user)
     spec = moves.answer(s, request.POST.get("key", ""), reply)
     if not spec:
         oops(request, "That suggestion has changed since you opened the page. Here's the latest.")
     elif reply == "accepted":
-        say(request, spec.done)
+        pop(request, spec.done, was)
     elif reply == "protected":
         say(request, "Understood. We'll leave that alone.")
     else:
@@ -89,23 +89,23 @@ class JarForm(KForm):
 
 
 def _jar_move(request, s, jar):
-    """Put money in or take money out of a jar."""
+    """Put money in or take money out of a jar. `source` is an account, or "savings" or "everyday" for whichever has it."""
     form = JarForm(request.POST, user=request.user)
     if not form.is_valid():
         oops(request, form.first_error)
         return
-    amount, m = form.cleaned_data["amount"], s.money
+    amount, m, source, was = form.cleaned_data["amount"], s.money, request.POST.get("source", ""), figures(request.user)
     if request.POST.get("do") == "take":
         moves.take_from_jar(jar, amount, s.today)
-        say(request, f"Taken out of {jar.name}. That's what it's there for.")
+        pop(request, f"{m(min(amount, jar.saved), True)} taken out of {jar.name}. That's what it's there for.", was)
         return
-    from_savings = request.POST.get("source") == "savings"
-    account, room = (s.savings_account, s.idle) if from_savings else (s.main_account, s.free)
-    if not account or amount > room:
-        oops(request, f"You only have {m(max(0, room))} free there right now.")
+    accounts = [a for a in s.accounts if str(a.id) == source] or (moves.fullest_savings(s) if source == "savings" else moves.everyday_first(s))
+    room = sum(max(0, a.free) for a in accounts)
+    if amount > room:
+        oops(request, f"You only have {m(room)} free there right now.")
         return
-    moves.add_to_jar(jar, account, amount, s.today)
-    say(request, f"{m(amount)} set aside in {jar.name}.")
+    moves.set_aside(jar, accounts, amount, s.today)
+    pop(request, f"{m(amount, True)} set aside in {jar.name}.", was)
 
 
 @login_required
@@ -113,15 +113,19 @@ def cushion(request):
     s = snap(request)
     if request.method == "POST":
         jar = moves.ensure_cushion(request.user, s.monthly_needs)
-        _jar_move(request, s, next((j for j in snap(request).jars if j.id == jar.id), jar))
+        _jar_move(request, s, next(j for j in snap(request).jars if j.id == jar.id))
         return redirect("cushion")
     steps = [("1 week", s.monthly_needs * 7 // 30), ("1 month", s.monthly_needs), ("3 months", s.monthly_needs * 3), ("6 months", s.monthly_needs * 6)]
     steps = [{"name": n, "amount": a, "reached": s.cushion_saved >= a} for n, a in steps]
     goal = next((x for x in steps if not x["reached"]), steps[-1])
     top = goal["amount"] or 1
+    entries, left = list(s.cushion.entries.select_related("account")[:12]) if s.cushion else [], s.cushion_saved
+    for e in entries:                          # newest first, so walk back from what's there now
+        e.after = left
+        left -= e.amount
     return render(request, "plan/cushion.html", {
         "s": s, "steps": steps, "goal": goal, "percent": min(100, s.cushion_saved * 100 // top), "days": dates.cover(s.cushion_saved * 30 / s.monthly_needs) if s.monthly_needs else "",
-        "entries": s.cushion.entries.select_related("account")[:8] if s.cushion else [], "form": JarForm(user=request.user),
+        "entries": entries, "sources": sorted((a for a in s.accounts if a.free > 0), key=lambda a: a.spendable), "holding": [a for a in s.accounts if a.in_cushion],
     })
 
 
@@ -133,7 +137,7 @@ def debts(request):
         d = form.cleaned_data
         Debt.objects.create(user=user, name=d["name"], kind=d["kind"], balance=d["balance"], start_balance=d["balance"], rate=int((d["rate"] or 0) * 100),
                             payment=d["payment"], due_day=d["due_day"], recurring=d["recurring"])
-        say(request, f"{d['name']} is on your map. Seeing it is the hard part.")
+        pop(request, f"{d['name']} is on your map. Seeing it is the hard part.")
         return redirect("debts")
     how = "quick_win" if request.GET.get("how") == "quick_win" else "save_most"
     base = unit(user.currency)
@@ -177,12 +181,12 @@ def change_debt(request, pk):
     elif do == "pay":
         form = JarForm(request.POST, user=user)
         if form.is_valid():
-            s, paid = snap(request), min(form.cleaned_data["amount"], d.balance)
+            s, paid, was = snap(request), min(form.cleaned_data["amount"], d.balance), figures(user)
             d.balance -= paid
             d.save(update_fields=["balance"])
             if request.POST.get("log") and s.main_account:
                 record(user, s.main_account, s.today, -paid, f"Payment to {d.name}", category="emi")
-            say(request, f"{d.name} is gone. Completely gone. Well done!" if d.balance == 0 else f"{user.money(paid)} off {d.name}. {user.money(d.balance)} to go.")
+            pop(request, f"{d.name} is gone. Completely gone. Well done!" if d.balance == 0 else f"{user.money(paid)} off {d.name}. {user.money(d.balance)} to go.", was)
         else:
             oops(request, form.first_error)
     elif do == "edit":
@@ -211,7 +215,10 @@ def leaks(request):
                 request.user.recurring.filter(id=leak.recurring_id).update(**change)
             Move.objects.create(user=request.user, key=f"leak:{leak.key}", kind=f"leak_{leak.kind}", floor=4, title=leak.title[:200], answer=reply,
                                 monthly=leak.monthly if reply == "accepted" else 0, day=s.today)
-            say(request, f"That's {s.money(leak.monthly * 12)} a year back." if reply == "accepted" and leak.recurring_id else "Noted. We won't bring it up again." if reply == "protected" else "Good. We'll keep watching.")
+            if reply == "accepted" and leak.recurring_id:
+                pop(request, f"That's {s.money(leak.monthly * 12)} a year back.")
+            else:
+                say(request, "Noted. We won't bring it up again." if reply == "protected" else "Good. We'll keep watching.")
         return redirect("leaks")
     return render(request, "plan/leaks.html", {"s": s, "sure": [x for x in s.leaks if x.sure], "ask": [x for x in s.leaks if not x.sure], "loved": [r for r in s.subs if r.protected],
                                                "sure_total": sum(x.monthly for x in s.sure_leaks), "subs_total": sum(r.monthly for r in s.active if r.kind == "subscription")})
@@ -224,7 +231,7 @@ def goals(request):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         request.user.jars.create(kind="goal", name=d["name"], icon=d["icon"], target=d["target"], by_date=d["by_date"])
-        say(request, f"{d['name']} has its own jar now.")
+        pop(request, f"{d['name']} has its own jar now.")
         return redirect("goals")
     room = max(0, s.monthly_leftover)
     for g in s.goals:
@@ -233,9 +240,9 @@ def goals(request):
         g.monthly = -(-left // months) if months else None
         g.at_pace = whatif.goal_months(g.target, g.saved, room // 2)
         g.at_pace_words = dates.span(g.at_pace) if g.at_pace else None
-        g.form = JarForm(user=request.user, auto_id=f"g{g.id}_%s")
     return render(request, "plan/goals.html", {
         "s": s, "form": form, "room": room, "options": request.user.pack.options, "unlocked": s.floor.n >= 5,
+        "sources": sorted((a for a in s.accounts if a.free > 0), key=lambda a: not a.spendable),
         "finished": [j for j in s.jars if j.kind == "goal" and j.done_at],
     })
 
@@ -247,12 +254,12 @@ def change_goal(request, pk):
     jar = next((j for j in s.jars if j.id == pk and j.kind == "goal"), None)
     if not jar:
         return redirect("goals")
-    do = request.POST.get("do")
+    do, was = request.POST.get("do"), figures(request.user)
     if do in ("add", "take"):
         _jar_move(request, s, jar)
     elif do == "done":
         moves.empty_jar(jar, s.today)
-        say(request, f"{jar.name}: done! Enjoy it. You earned it.")
+        pop(request, f"{jar.name}: done! Enjoy it. You earned it.", was)
     elif do == "delete":
         jar.delete()
         say(request, "Jar removed. The money in it is free again.")
@@ -271,7 +278,7 @@ def calendar(request):
             plan.jar = user.jars.create(kind="goal", name=d["name"], icon=d["icon"], target=d["amount"], by_date=d["day"])
             plan.save(update_fields=["jar"])
         weeks = max(1, (d["day"] - s.today).days // 7)
-        say(request, f"{d['name']} is planned. That's about {s.money(-(-d['amount'] // weeks))} a week from now.")
+        pop(request, f"{d['name']} is planned. That's about {s.money(-(-d['amount'] // weeks))} a week from now.")
         return redirect("calendar")
     planned = {p.name.lower() for p in s.plans}
     for p in s.plans:
@@ -280,6 +287,8 @@ def calendar(request):
         p.weekly = -(-max(0, p.amount - p.saved) // weeks)
         p.away = dates.cover((p.day - s.today).days)
         p.percent = min(100, p.saved * 100 // p.amount) if p.amount else 0
+    for p in s.overdue:
+        p.saved = next((j.saved for j in s.jars if j.id == p.jar_id), 0)
     ideas = [{"day": d, "name": n, "icon": i, "away": dates.cover((d - s.today).days)} for d, n, i in packs.big_days(user.country, s.today, dates.add_months(s.today, 12)) if n.lower() not in planned]
     return render(request, "plan/calendar.html", {"s": s, "form": form, "plans": s.plans, "ideas": ideas[:12]})
 
@@ -287,10 +296,10 @@ def calendar(request):
 @login_required
 @require_POST
 def change_plan(request, pk):
-    plan, s = get_object_or_404(request.user.plans.select_related("jar"), pk=pk), snap(request)
+    plan, s, was = get_object_or_404(request.user.plans.select_related("jar"), pk=pk), snap(request), figures(request.user)
     if request.POST.get("do") == "paid":
         moves.finish_plan(plan, s)
-        say(request, f"{plan.name}: paid for, and no surprise.")
+        pop(request, f"{plan.name}: paid for, and no surprise. If the payment isn't under Money yet, add it there.", was)
     else:
         if plan.jar:
             plan.jar.delete()

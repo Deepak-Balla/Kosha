@@ -137,6 +137,30 @@ class Plans(WithRavi):
         self.post("change_plan", {"do": "paid"}, p.id)
         self.assertEqual(self.s.plans, [])
 
+    def test_a_big_day_that_went_by_waits_for_an_answer(self):
+        day = self.s.today - timedelta(days=3)
+        jar = Jar.objects.create(user=self.ravi, name="Holi", target=4000_00)
+        p = self.ravi.plans.create(name="Holi", day=day, amount=4000_00, jar=jar)
+        moves.add_to_jar(jar, self.s.savings_account, 1500_00, day)
+        self.assertEqual((self.s.plans, self.s.overdue), ([], [p]))
+        self.assertFalse([d for d in self.s.dues_until(self.s.until) if d.kind == "plan"])      # may be paid already, so it isn't counted
+        page = self.client.get(reverse("calendar"))
+        self.assertContains(page, "Holi: did you pay for it?")
+        self.assertContains(page, "₹1,500")
+        self.assertContains(self.client.get(reverse("plan")), "1 to answer")
+        self.assertContains(self.post("change_plan", {"do": "paid"}, p.id), "paid for")
+        self.assertEqual((self.s.overdue, self.s.idle), ([], 38_000_00))                          # its jar let go of the money
+        self.assertNotContains(self.client.get(reverse("calendar")), "did you pay")
+
+    def test_a_big_day_that_never_happened(self):
+        p = self.ravi.plans.create(name="Trip", day=self.s.today - timedelta(days=1), amount=1000_00, jar=Jar.objects.create(user=self.ravi, name="Trip", target=1))
+        self.post("change_plan", {"do": "delete"}, p.id)
+        self.assertFalse(self.ravi.plans.exists() or self.ravi.jars.filter(name="Trip").exists())
+
+    def test_todays_big_day_is_not_overdue(self):
+        p = self.ravi.plans.create(name="Today", day=self.s.today, amount=1000_00)
+        self.assertEqual((self.s.plans, self.s.overdue), ([p], []))
+
     def test_other_people(self):
         other = person("o@example.com")
         d = Debt.objects.create(user=other, name="x", balance=1, start_balance=1)

@@ -1,6 +1,7 @@
-{% load kosha %}{% if purse.accounts %}<button class="purse" type="button" popovertarget="purse" title="Your balance">{% icon "wallet" %}{% amt purse.everyday 1 %}<span class="sr">in your everyday accounts. Show all accounts</span></button>
+{% load kosha %}{% if purse.accounts %}<button class="purse" type="button" popovertarget="purse" title="Your balance">{% icon "wallet" %}{% amt purse.free 1 %}<span class="sr">free in your everyday accounts. Show all accounts</span></button>
 <div id="purse" class="purse-panel" popover>
-  <p class="soft">In your everyday accounts</p><p class="figure">{% amt purse.everyday 1 %}</p>
-  <ul class="rows">{% for a in purse.accounts %}<li><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b></span><span class="num">{% amt a.balance 1 %}</span></li>{% endfor %}</ul>
+  <p class="soft">Free in your everyday accounts</p><p class="figure">{% amt purse.free 1 %}</p>
+  <ul class="rows">{% for a in purse.accounts %}<li><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b>{% if a.aside %}<span>Bank shows {% amt a.balance 1 %}</span>{% endif %}</span><span class="num">{% amt a.free 1 %}</span></li>{% endfor %}</ul>
+  {% include "parts/set_aside.html" with t=purse %}
   <div class="acts"><a class="btn line sm" href="{% url 'widget' %}" data-popout>{% icon "arrow-up-right" %} Open as a widget</a><a class="small" href="/#balance">Fix a balance</a></div>
 </div>{% endif %}

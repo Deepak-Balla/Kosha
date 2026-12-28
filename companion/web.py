@@ -19,6 +19,27 @@ def say(request, text):
     messages.success(request, text)
 
 
+def figures(user):
+    """What is free in each account, saved in each jar and owed on each debt, right now."""
+    s = Snapshot(user)
+    return {**{("account", a.id): (a.name, a.free) for a in s.accounts}, **{("jar", j.id): (j.name, j.saved) for j in s.jars},
+            **{("debt", d.id): (d.name, d.balance) for d in user.debts.all()}}
+
+
+def pop(request, text, was=None):
+    """Good news about money, in the middle of the screen. `was` is figures() from before: each one that changed is shown, old and new.
+
+    A message can only carry text, so each change is a line of its own: name, before and after, with tabs between.
+    """
+    lines, money = [text], request.user.money
+    if was is not None:
+        for key, (name, now) in figures(request.user).items():
+            before = was.get(key, (name, 0))[1]
+            if before != now:
+                lines.append("\t".join((name, money(before, True), money(now, True))))
+    messages.success(request, "\n".join(lines), extra_tags="pop")
+
+
 def oops(request, text):
     messages.error(request, text)
 

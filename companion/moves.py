@@ -220,6 +220,23 @@ def add_to_jar(jar, account, amount, day):
     return JarEntry.objects.create(jar=jar, account=account, amount=amount, day=day)
 
 
+def set_aside(jar, accounts, amount, day):
+    """Set money aside in the accounts that have it to spare, the first ones first."""
+    for a in accounts:
+        part = min(amount, max(0, a.free))
+        if part:
+            add_to_jar(jar, a, part, day)
+            amount -= part
+
+
+def everyday_first(s):
+    return sorted((a for a in s.accounts if a.spendable), key=lambda a: a != s.main_account)
+
+
+def fullest_savings(s):
+    return sorted((a for a in s.accounts if not a.spendable), key=lambda a: -a.free)
+
+
 def take_from_jar(jar, amount, day):
     """Take money out of the accounts that really hold it, everyday ones first."""
     held = jar.entries.values_list("account_id", "account__kind").annotate(n=Sum("amount"))
@@ -266,10 +283,9 @@ def _do(s, spec):
         user.recurring.filter(id=spec.ref).update(cancelled_on=today)
     elif spec.kind in ("cushion_idle", "good_day"):
         jar = ensure_cushion(user, s.monthly_needs)
-        account = s.savings_account if spec.kind == "cushion_idle" else s.main_account
-        add_to_jar(jar, account, spec.amount, today)
+        set_aside(jar, fullest_savings(s) if spec.kind == "cushion_idle" else everyday_first(s), spec.amount, today)
     elif spec.kind == "goal_topup":
-        add_to_jar(user.jars.get(id=spec.ref), s.main_account, spec.amount, today)
+        set_aside(user.jars.get(id=spec.ref), everyday_first(s), spec.amount, today)
     elif spec.kind == "debt_lump":
         debt = user.debts.get(id=spec.ref)
         debt.balance = max(0, debt.balance - spec.amount)

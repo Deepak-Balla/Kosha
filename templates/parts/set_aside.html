@@ -1,0 +1,3 @@
+{% load kosha %}{% if t.aside %}<div class="kept"><p class="kept-head"><span>{% icon "lock" %} Set aside</span><b>{% amt t.aside 1 %}</b></p>
+  {% if t.cushion %}<a href="{% url 'cushion' %}"><span class="tile joy">{% icon "umbrella" %}</span><span>Cushion</span><b>{% amt t.cushion 1 %}</b></a>{% endif %}
+  {% if t.goals %}<a href="{% url 'goals' %}"><span class="tile joy">{% icon "target" %}</span><span>Goal jars</span><b>{% amt t.goals 1 %}</b></a>{% endif %}</div>{% endif %}

@@ -12,7 +12,7 @@ from django.utils import timezone
 from ledger.services import record
 from ledger.tests import person
 
-from . import alerts, balance, devices, push, tasks
+from . import alerts, balance, chat, devices, moves, push, tasks
 from .snapshot import Snapshot
 
 
@@ -91,6 +91,87 @@ class Balance(Money):
         self.client.logout()
         for page in ("/widget/", "/api/live/"):
             self.assertEqual(self.client.get(page).status_code, 302)
+
+
+class SetAside(Money):
+    """Money in the cushion comes off the balance on every page. What the bank itself shows is never touched."""
+    def setUp(self):
+        super().setUp()
+        self.nest = self.u.accounts.create(name="Nest egg", kind="savings", opening=5_000_00)
+
+    def aside(self, rupees, source):
+        return self.client.post(reverse("cushion"), {"do": "add", "amount": str(rupees), "source": source}, follow=True)
+
+    def three(self, account):
+        a = next(a for a in balance.accounts(self.u) if a.id == account.id)
+        return a.balance, a.aside, a.free
+
+    def test_every_page_takes_it_off(self):
+        self.aside(3000, self.a.id)
+        self.assertEqual(self.three(self.a), (10_000_00, 3_000_00, 7_000_00))
+        for page in ("/", "/plan/", "/widget/", "/api/live/", "/api/live/?part=purse", "/money/", "/money/accounts/", "/plan/cushion/"):
+            self.assertContains(self.client.get(page), "₹7,000", msg_prefix=page)
+        for page in ("/", "/widget/", "/api/live/?part=purse", "/money/accounts/"):
+            self.assertContains(self.client.get(page), "₹3,000", msg_prefix=page)               # and it's kept track of
+        self.assertIn("₹7,000 free in everyday accounts and ₹5,000 in savings. Another ₹3,000 is set aside in your jars, so your bank shows ₹15,000", chat.built_in(Snapshot(self.u), "what is my balance"))
+
+    def test_the_pop_up_says_what_changed(self):
+        r = self.aside(3000, self.a.id)
+        self.assertContains(r, "data-news")
+        news = str(list(r.context["messages"])[0]).split("\n")
+        self.assertEqual(news[0], "₹3,000 set aside in My cushion.")
+        self.assertCountEqual(news[1:], [f"{self.a.name}\t₹10,000\t₹7,000", "My cushion\t₹0\t₹3,000"])
+
+    def test_taking_it_out_gives_it_back(self):
+        self.aside(3000, self.a.id)
+        self.client.post(reverse("cushion"), {"do": "take", "amount": "1000"})
+        self.assertEqual(self.three(self.a), (10_000_00, 2_000_00, 8_000_00))
+        r = self.client.post(reverse("cushion"), {"do": "take", "amount": "99999"}, follow=True)   # never more than is there
+        self.assertContains(r, "₹2,000</span> taken out")
+        self.assertEqual(self.three(self.a), (10_000_00, 0, 10_000_00))
+
+    def test_checking_with_the_bank_uses_the_banks_number(self):
+        self.aside(3000, self.a.id)
+        self.assertContains(self.client.get("/"), 'Does it say <span class="amt">₹10,000</span>')
+        self.client.post(reverse("check_balance", args=[self.a.pk]), {"balance": "9,500"})
+        self.assertEqual(self.three(self.a), (9_500_00, 3_000_00, 6_500_00))
+        page = self.client.get(reverse("accounts"))
+        self.assertEqual(next(a for a in page.context["s"].accounts if a.id == self.a.id).form.initial["balance"], 9_500_00)
+
+    def test_only_what_that_account_has_free(self):
+        self.u.accounts.create(name="Cash", kind="cash", opening=8_000_00)
+        self.assertContains(self.aside(12_000, self.a.id), "only have")
+        self.assertEqual(self.three(self.a)[1], 0)
+        self.aside(12_000, "everyday")                    # spread over both, so neither goes below zero
+        self.assertEqual([a.free for a in balance.accounts(self.u) if a.spendable], [0, 6_000_00])
+
+    def test_somebody_elses_account(self):
+        other = person("other@example.com").accounts.get()
+        self.aside(100, other.id)
+        self.assertFalse(other.jar_entries.exists())
+
+    def test_the_line_leaves_out_what_was_set_aside_then(self):
+        today = self.u.today()
+        record(self.u, self.a, today - timedelta(days=12), -100_00, "chai")
+        jar = moves.ensure_cushion(self.u, 1)
+        moves.add_to_jar(jar, self.a, 1_000_00, today - timedelta(days=2))
+        moves.add_to_jar(jar, self.nest, 500_00, today - timedelta(days=1))      # savings aren't on this line
+        s = Snapshot(self.u)
+        p = balance.picture(s)
+        days = dict(p["days"])
+        self.assertEqual((days[today], days[today - timedelta(days=2)], days[today - timedelta(days=3)]), (s.free, s.free, s.everyday))
+        self.assertEqual(p["change"], -1_000_00)
+
+    def test_history_keeps_a_running_total(self):
+        self.aside(3000, self.a.id)
+        self.aside(500, self.nest.id)
+        self.client.post(reverse("cushion"), {"do": "take", "amount": "1000"})
+        self.assertEqual([e.after for e in self.client.get(reverse("cushion")).context["entries"]], [2_500_00, 3_500_00, 3_000_00])
+
+    def test_a_mistake_comes_back_as_words(self):
+        r = self.aside("lots", self.a.id)
+        self.assertContains(r, "toast bad")
+        self.assertNotContains(r, "data-news")
 
 
 class Alerts(Money):

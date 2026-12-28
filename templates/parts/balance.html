@@ -1,13 +1,14 @@
 {% load kosha %}<section class="card o0 balance" id="balance">
   <div class="card-head"><h2>Your balance</h2><a href="{% url 'widget' %}" data-popout>Open as a widget</a></div>
-  <p class="figure">{% amt b.everyday 1 %}</p>
-  <p class="soft">in your everyday accounts{% if b.change %}, {% amt b.change|absolute %} {% if b.change > 0 %}more{% else %}less{% endif %} than a week ago{% endif %}</p>
+  <p class="figure">{% amt b.free 1 %}</p>
+  <p class="soft">free in your everyday accounts{% if b.change %}, {% amt b.change|absolute %} {% if b.change > 0 %}more{% else %}less{% endif %} than a week ago{% endif %}</p>
   {% spark b.days %}{% if b.days|length > 3 %}<p class="ends"><span>{{ b.days.0.0|short_day }}</span><span>Today</span></p>{% endif %}
-  <div class="purse-rows">{% for a in b.accounts %}<details class="row-edit"><summary><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b><span class="{% if a.old %}old{% endif %}">Checked {{ a.checked }}</span></span><b>{% amt a.balance 1 %}</b></summary>
-    <div class="panel stack tight"><p class="soft">Open your bank app. Does it say {% amt a.balance 1 %}?</p>
+  <div class="purse-rows">{% for a in b.accounts %}<details class="row-edit"><summary><span class="tile">{% include "parts/account_icon.html" with kind=a.kind %}</span><span class="main"><b>{{ a.name }}</b><span class="{% if a.old %}old{% endif %}">Checked {{ a.checked }}</span></span><b>{% amt a.free 1 %}</b></summary>
+    <div class="panel stack tight">{% include "parts/account_figures.html" %}<p class="soft">Open your bank app. Does it say {% amt a.balance 1 %}?</p>
       <form method="post" action="{% url 'check_balance' a.id %}">{% csrf_token %}<button class="btn line sm" name="do" value="same">{% icon "check" %} Yes, that’s right</button></form>
-      <form method="post" action="{% url 'check_balance' a.id %}" class="stack tight">{% csrf_token %}<div class="field"><label for="b{{ a.id }}">No, it says</label><div class="quick"><input id="b{{ a.id }}" name="balance" inputmode="decimal" autocomplete="off" maxlength="24" required><button class="btn">Fix it</button></div></div>
+      <form method="post" action="{% url 'check_balance' a.id %}" class="stack tight">{% csrf_token %}<div class="field"><label for="b{{ a.id }}">No, it says</label><div class="quick"><input id="b{{ a.id }}" name="balance" inputmode="decimal" autocomplete="off" maxlength="24" required><button class="btn">Fix it</button></div>{% if a.aside %}<span class="hint">Type the full amount your bank shows. Kosha takes off what you’ve set aside.</span>{% endif %}</div>
         {% if a.spendable %}<label class="check small"><input type="checkbox" name="log" value="1"><span>If it’s less, count the difference as spending I forgot to add</span></label>{% endif %}</form></div></details>{% endfor %}</div>
-  {% if b.set_aside %}<p class="small soft">{% amt b.set_aside %} of this is set aside in your jars.</p>{% endif %}
+  {% include "parts/set_aside.html" with t=b %}
+  {% if b.free < 0 %}<p class="note warn">{% icon "triangle-alert" %}<span>You’ve set aside more than these accounts hold. If you used some of it, take it out of <a href="{% url 'cushion' %}">your cushion</a> or <a href="{% url 'goals' %}">a jar</a>.</span></p>{% endif %}
   {% if b.oldest.old %}<p class="note lamp">{% icon "info" %}<span>You last checked {{ b.oldest.name }} {{ b.oldest.checked }}. Tap it to make sure it’s still right.</span></p>{% endif %}
 </section>

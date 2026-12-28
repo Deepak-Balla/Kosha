@@ -62,7 +62,9 @@ Under **You**, people can add a mobile number or email, set an app lock PIN, and
 
 ## Your balance, always in sight
 
-- The **wallet button** at the top of every page shows what's in your everyday accounts.
+- The **wallet button** at the top of every page shows what's free to use in your everyday accounts.
+- Money in your **cushion** or a goal jar stays in your bank, but Kosha takes it off the balance everywhere and keeps
+  track of it separately, so you don't spend it by accident.
 - The **Your balance** card on the home screen shows the last month and each account. Tap an account to check it against
   your bank app and fix it if it's off.
 - **Open as a widget** gives you a small window with your balance, what's safe to spend today and a box to add spending.
